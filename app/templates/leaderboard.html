@@ -43,8 +43,8 @@
         <td>{{ r.rank }}</td>
         <td><a href="/players/{{ r.id }}">{{ r.name }}</a></td>
         <td class="muted">{{ r.school }}</td>
-        <td><strong>{{ r.rating }}</strong></td>
-        <td>{% if r.wl %}{{ r.wl[0] }}–{{ r.wl[1] }}{% else %}—{% endif %}</td>
+        <td class="nowrap"><strong>{{ r.rating }}</strong></td>
+        <td class="nowrap">{% if r.wl %}{{ r.wl[0] }}–{{ r.wl[1] }}{% else %}—{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
