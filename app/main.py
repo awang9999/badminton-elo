@@ -449,6 +449,8 @@ def _ordinal(n: int) -> str:
 
 SEED_LABELS = {1: "1st", 2: "2nd", 3: "3rd"}
 TIER_LABELS = {"pals": "PALs", "ccs": "CCS", "norcal": "NorCal"}
+# A full league meet fields three lineups per event (the 3/2/1 scoring).
+LEAGUE_LINEUPS_PER_EVENT = 3
 
 
 def _context_label(match) -> str:
@@ -463,14 +465,24 @@ def meets_page(request: Request, saved: str = "", error: str = ""):
     conn = get_connection()
     try:
         meets = conn.execute(
-            "SELECT * FROM meets ORDER BY date DESC, id DESC"
+            """SELECT m.*, COUNT(x.id) AS lineups_recorded
+               FROM meets m
+               LEFT JOIN matches x
+                 ON x.date = m.date
+                AND ((LOWER(x.team1_school) = LOWER(m.school_a)
+                      AND LOWER(x.team2_school) = LOWER(m.school_b))
+                  OR (LOWER(x.team1_school) = LOWER(m.school_b)
+                      AND LOWER(x.team2_school) = LOWER(m.school_a)))
+               GROUP BY m.id
+               ORDER BY m.date DESC, m.id DESC"""
         ).fetchall()
         schools = [r["school"] for r in conn.execute(
             "SELECT DISTINCT school FROM players ORDER BY school")]
     finally:
         conn.close()
     return _render(request, "meets.html", meets=meets, ordinal=_ordinal,
-                   saved=saved, error=error, schools=schools)
+                   saved=saved, error=error, schools=schools,
+                   lineups_expected=LEAGUE_LINEUPS_PER_EVENT * len(CATEGORIES))
 
 
 @app.post("/meets")
@@ -520,22 +532,16 @@ def meet_detail(request: Request, meet_id: int):
         meet = conn.execute("SELECT * FROM meets WHERE id = ?", (meet_id,)).fetchone()
         if not meet:
             return _render(request, "error.html", message="Meet not found", code=404)
-        # Team schools live on the players table (identity is name+school),
-        # so join through team1_p1 / team2_p1 (both NOT NULL) and filter by
-        # the meet's school pair.
+        # Matches carry the schools as reported, so attribution is direct —
+        # no player join, and no dependence on a player's current school.
         rows = conn.execute(
-            """SELECT m.*, t1.school AS team1_school, t2.school AS team2_school
-               FROM matches m
-               JOIN players t1 ON t1.id = m.team1_p1
-               JOIN players t2 ON t2.id = m.team2_p1
-               WHERE m.date = ?
-               ORDER BY m.id""",
+            "SELECT * FROM matches WHERE date = ? ORDER BY id",
             (meet["date"],),
         ).fetchall()
         pair = {meet["school_a"].casefold(), meet["school_b"].casefold()}
         matches = [m for m in rows
-                   if {m["team1_school"].casefold(),
-                       m["team2_school"].casefold()} == pair]
+                   if {(m["team1_school"] or "").casefold(),
+                       (m["team2_school"] or "").casefold()} == pair]
         names = {r["id"]: r["name"]
                  for r in conn.execute("SELECT id, name FROM players")}
     finally:
@@ -563,7 +569,10 @@ def meet_detail(request: Request, meet_id: int):
                 "team1_won": m["winning_team"] == 1,
             } for m in cat_matches],
         })
-    return _render(request, "meets_detail.html", meet=meet, sections=sections)
+    return _render(request, "meets_detail.html", meet=meet, sections=sections,
+                   lineups_recorded=len(matches),
+                   lineups_expected=LEAGUE_LINEUPS_PER_EVENT * len(CATEGORIES),
+                   lineups_per_event=LEAGUE_LINEUPS_PER_EVENT)
 
 
 @app.post("/ingest/match", response_class=HTMLResponse)

@@ -17,7 +17,7 @@
 <div class="card">
   {% if meets %}
   <table>
-    <thead><tr><th>Date</th><th>Venue</th><th>Matchup</th><th>Result</th><th>Note</th></tr></thead>
+    <thead><tr><th>Date</th><th>Venue</th><th>Matchup</th><th>Result</th><th>Recorded</th><th>Note</th></tr></thead>
     <tbody>
     {% for m in meets %}
       <tr>
@@ -38,6 +38,7 @@
           {% endif %}
           {% if m.winner %}<span class="muted">({{ m.winner }} won)</span>{% endif %}
         </td>
+        <td class="muted">{{ m.lineups_recorded }} / {{ lineups_expected }}</td>
         <td class="muted">{{ m.note or '' }}</td>
       </tr>
     {% endfor %}

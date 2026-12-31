@@ -243,11 +243,13 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
     conn.execute(
         """INSERT INTO matches
            (date, category, team1_p1, team1_p2, team2_p1, team2_p2,
+            team1_school, team2_school,
             g1, g2, g3, winning_team, seed, tier, source_file)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             _field(row, "date"), category,
             p1, p2 or None, p3, p4 or None,
+            t1_school or None, t2_school or None,
             g1, g2, g3,
             int(_field(row, "winning_team")),
             int(seed_raw) if seed_raw else None,

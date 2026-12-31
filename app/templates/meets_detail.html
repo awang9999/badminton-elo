@@ -13,13 +13,18 @@
     {% if meet.score_a is not none and meet.score_b is not none %} · <strong>{{ meet.score_a }}–{{ meet.score_b }}</strong>{% endif %}
     {% if meet.winner %} · {{ meet.winner }} won{% endif %}
     {% if meet.note %} · {{ meet.note }}{% endif %}
+    · {{ lineups_recorded }} of {{ lineups_expected }} lineups recorded
   </p>
 </div>
 
 {% if sections %}
   {% for sec in sections %}
   <div class="card">
-    <h3 style="margin-top:0;">{{ sec.category.replace('_', ' ')|title }}</h3>
+    <h3 style="margin-top:0;">{{ sec.category.replace('_', ' ')|title }}
+      {% if sec.entries|length < lineups_per_event %}
+        <span class="muted" style="font-weight:400;">({{ sec.entries|length }} of {{ lineups_per_event }} lineups)</span>
+      {% endif %}
+    </h3>
     <table>
       <tbody>
       {% for e in sec.entries %}

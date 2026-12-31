@@ -48,6 +48,8 @@ CREATE TABLE matches (
   team1_p2 INTEGER REFERENCES players(id),  -- NULL for singles
   team2_p1 INTEGER NOT NULL REFERENCES players(id),
   team2_p2 INTEGER REFERENCES players(id),  -- NULL for singles
+  team1_school TEXT,             -- school as reported for team 1
+  team2_school TEXT,             -- school as reported for team 2
   g1 TEXT,                       -- e.g. "21-18"; NULL for result-only matches
   g2 TEXT,
   g3 TEXT,                       -- NULL if 2-0
@@ -83,8 +85,10 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 
 - `team1_player2` / `team2_player2` empty for the singles events; required for
   the doubles events.
-- `team*_school` is the pair's school. A player's identity is (name, school),
-  so the same name at two schools is two different players.
+- `team*_school` is the pair's school, stored on each match as reported.
+  A player's identity is (name, school), so the same name at two schools is
+  two different players; the per-match school keeps meet attribution stable
+  even if a player's record school changes.
 - `winning_team` is `1` or `2`.
 - `seed` (optional) is the lineup position `1`/`2`/`3`; empty = unknown lineup
   (counts at full rating weight).
@@ -126,8 +130,8 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 | `GET /players/{id}` | Player page: per-category Elo cards, composite, rating history chart, W-L record, match list |
 | `GET /compare?a={id}&b={id}` | Side-by-side: rating history overlay, current gap, head-to-head if any |
 | `POST /ingest` (or CLI `python -m app.ingest path.csv`) | Upload/ingest CSV, recompute, report validation errors |
-| `GET /meets` | League meet results + web form to record a meet |
-| `GET /meets/{id}` | Meet detail: header + full match-up card for that date/school pair |
+| `GET /meets` | League meet results + recorded-lineup counts + web form to record a meet |
+| `GET /meets/{id}` | Meet detail: header + full match-up card with per-event lineup coverage |
 | `GET /movers` | Biggest rating gainers/decliners over a date range, per event |
 | Phase 2: `GET /schools` | School aggregates: avg composite Elo, school rank, player counts |
 

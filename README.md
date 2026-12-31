@@ -28,7 +28,9 @@ a dashboard for leaderboards, player pages, and head-to-head comparisons.
 ```sql
 players(id, name, school, name_key, school_key)   -- identity = (name_key, school_key)
 matches(id, date, category, team1_p1, team1_p2, team2_p1, team2_p2,
-        g1, g2, g3, winning_team, seed, tier, source_file)
+        team1_school, team2_school, g1, g2, g3, winning_team, seed, tier, source_file)
+        -- team*_school = schools as reported for that match (stored even though
+        --   identity is name+school on the players table)
         -- seed = league lineup 1/2/3; tier = invitational level (pals/ccs/norcal);
         -- a match carries one or the other (or neither = unknown)
 ratings(player_id, category, rating)              -- current rating per player per event
@@ -130,6 +132,9 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
   (PALs = level 1, CCS = level 2, NorCal = level 3). A match is a league
   lineup (`seed`) or an invitational tier, not both. Tiers are stored for
   review; they don't change rating weights yet.
+- `team*_school`: the pair's school, **stored on the match as reported** —
+  meet attribution and match-up cards don't depend on a player's current
+  school record.
 - Players are identified by **name + school**: the same name at two different
   schools is two players (e.g. Justin Li of Westmoor vs Justin Li of South San
   Francisco). Spelling variants of one player are merged from the player page.
@@ -142,8 +147,10 @@ date,venue,school_a,school_b,score_a,score_b,winner,note
 
 Scores and winner are optional (useful when the total wasn't recorded); if a
 winner is given it must be one of the two schools. Shown on `/meets`, which
-also has a form to record a meet directly; each meet links to a detail page
-with the full match-up card (lineups, seeds/tiers, scores) for that date.
+also has a form to record a meet directly and a **Recorded** column showing
+how many of the meet's 15 lineups are in the data. Each meet links to a
+detail page with the full match-up card (lineups, seeds/tiers, scores) and
+per-event coverage counts, so sparse data is visible rather than implicit.
 
 League meet scoring: within each event, the first-seeded lineup's winner gets
 3 points, second-seeded 2, third-seeded 1 — five events, so a full meet totals

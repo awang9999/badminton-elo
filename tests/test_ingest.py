@@ -96,6 +96,19 @@ def test_invalid_tier_rejected(tmp_path, conn):
     assert any("tier" in e for e in rep.errors)
 
 
+def test_match_stores_team_schools(tmp_path, conn):
+    # The schools reported on the row are kept on the match itself, not just
+    # on the player records.
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_singles", "A", "", "West", "B", "", "East",
+         "21-10", "21-10", "", "1"],
+    ])
+    ingest_csv(conn, p)
+    row = conn.execute(
+        "SELECT team1_school, team2_school FROM matches").fetchone()
+    assert row["team1_school"] == "West" and row["team2_school"] == "East"
+
+
 def test_seed_and_tier_mutually_exclusive(tmp_path, conn):
     header = HEADER + ["seed", "tier"]
     p = write_csv(tmp_path, [

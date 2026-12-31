@@ -299,6 +299,7 @@ def test_meet_form_records_and_detail_shows_card(client):
     }, follow_redirects=True)
     assert r.status_code == 200
     assert "Meet recorded" in r.text
+    assert "2 / 15" in r.text       # recorded-lineups column on the list
 
     conn = db_module.get_connection()
     meet_id = conn.execute(
@@ -310,6 +311,9 @@ def test_meet_form_records_and_detail_shows_card(client):
     assert "Cal Reyes" in r.text    # sample boys_singles match that day
     assert "1st" in r.text          # seed context pill
     assert "6–4" in r.text          # meet score in the header
+    # Sparse-data honesty: the card says what is and isn't recorded.
+    assert "2 of 15 lineups recorded" in r.text
+    assert "(1 of 3 lineups)" in r.text
 
 
 def test_meet_form_invalid_winner(client):

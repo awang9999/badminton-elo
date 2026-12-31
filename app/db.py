@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS matches (
   team1_p2 INTEGER REFERENCES players(id),
   team2_p1 INTEGER NOT NULL REFERENCES players(id),
   team2_p2 INTEGER REFERENCES players(id),
+  team1_school TEXT,          -- school as reported for team 1 on this match
+  team2_school TEXT,          -- school as reported for team 2 on this match
   g1 TEXT,                    -- NULL for result-only matches (scores not reported)
   g2 TEXT,
   g3 TEXT,
