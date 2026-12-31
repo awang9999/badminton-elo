@@ -117,6 +117,36 @@ def test_seed_weight_helper():
     assert seed_weight(None) == 1.0
 
 
+def test_tier_match_asymmetric_weights(tmp_path, conn):
+    # CCS invitational at equal ratings: the win is amplified (1.25 × 16 = 20)
+    # and the loss dampened (0.75 × 16 = 12) — no longer symmetric.
+    p = tmp_path / "tier.csv"
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(HEADER + ["seed", "tier"])
+        w.writerow(["2026-01-01", "boys_singles", "A Win", "", "X",
+                    "B Loss", "", "X", "21-10", "21-10", "", "1", "", "ccs"])
+    ingest_csv(conn, p)
+    recompute_all(conn)
+    got = {r["name"]: r["rating"] for r in conn.execute(
+        "SELECT p.name, r.rating FROM ratings r JOIN players p ON p.id = r.player_id")}
+    assert got["A Win"] == pytest.approx(1520.0)
+    assert got["B Loss"] == pytest.approx(1488.0)
+
+
+def test_untiered_matches_stay_symmetric(tmp_path, conn):
+    # No seed, no tier: full weight both sides — winner +16, loser −16.
+    write_and_ingest(tmp_path, conn, [
+        ["2026-01-01", "boys_singles", "C One", "", "X", "D One", "", "X",
+         "21-10", "21-10", "", "1"],
+    ])
+    recompute_all(conn)
+    got = {r["name"]: r["rating"] for r in conn.execute(
+        "SELECT p.name, r.rating FROM ratings r JOIN players p ON p.id = r.player_id")}
+    assert got["C One"] == pytest.approx(1516.0)
+    assert got["D One"] == pytest.approx(1484.0)
+
+
 def test_singles_hand_computed(tmp_path, conn):
     # Equal ratings: winner gains K*0.5 = 16, loser loses 16.
     write_and_ingest(tmp_path, conn, [

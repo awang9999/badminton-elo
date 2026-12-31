@@ -8,8 +8,14 @@ START_RATING = 1500.0
 K_FACTOR = 32.0
 # Lineup weighting mirrors the league's 3/2/1 meet scoring: a first-seed game
 # moves ratings by the full K, second-seed by 2/3, third-seed by 1/3. Games
-# with no recorded lineup (e.g. invitational matches) count at full weight.
+# with no recorded lineup and no tier count at full weight.
 SEED_WEIGHTS = {1: 1.0, 2: 2.0 / 3.0, 3: 1.0 / 3.0}
+# Invitationals (PALs/CCS/NorCal) require significant filtering just to
+# compete: wins there count for more than league wins, losses cost less.
+# Applied asymmetrically — the winning side uses the win weight, the losing
+# side the loss weight.
+TIER_WIN_WEIGHT = 1.25
+TIER_LOSS_WEIGHT = 0.75
 
 
 def seed_weight(seed) -> float:
@@ -17,6 +23,25 @@ def seed_weight(seed) -> float:
     if seed is None:
         return 1.0
     return SEED_WEIGHTS.get(int(seed), 1.0)
+
+
+def match_weights(match) -> tuple[float, float]:
+    """(winner, loser) K multipliers for one match.
+
+    Seeded league matches scale both sides by the lineup seed (the 3/2/1
+    rule); invitational tiers amplify wins and dampen losses. Matches with
+    neither seed nor tier count at full weight on both sides.
+    """
+    if match["tier"]:
+        return TIER_WIN_WEIGHT, TIER_LOSS_WEIGHT
+    w = seed_weight(match["seed"])
+    return w, w
+
+
+def _side_delta(w_win: float, w_loss: float, score: float, expected: float) -> float:
+    """One side's rating update: win weight if it won, loss weight if it lost."""
+    w = w_win if score == 1.0 else w_loss
+    return w * K_FACTOR * (score - expected)
 # Boys play BS/BD/MX and girls play GS/GD/MX (boys cannot play GS/GD, girls
 # cannot play BS/BD), so each player is eligible for only three events.
 # Per-gender weights sum to the full 1.0 across those three: singles carry
@@ -88,22 +113,26 @@ def recompute_all(conn) -> dict:
                 current[key] = START_RATING
             played.setdefault(pid, set()).add(category)
 
+        # Winner and loser deltas: league matches use the same weight on both
+        # sides; invitational tiers amplify wins and dampen losses.
+        w_win, w_loss = match_weights(match)
+        score1 = 1.0 if match["winning_team"] == 1 else 0.0
+
         # Doubles/mixed: opponents are represented by their average rating.
         if len(team1) == 1 and len(team2) == 1:
             r1 = current[(team1[0], category)]
             r2 = current[(team2[0], category)]
             e1 = expected_score(r1, r2)
-            w = seed_weight(match["seed"])
-            delta = w * K_FACTOR * ((1 if match["winning_team"] == 1 else 0) - e1)
-            updates = [(team1[0], delta), (team2[0], -delta)]
+            delta1 = _side_delta(w_win, w_loss, score1, e1)
+            delta2 = _side_delta(w_win, w_loss, 1.0 - score1, 1.0 - e1)
+            updates = [(team1[0], delta1), (team2[0], delta2)]
         else:
             avg2 = sum(current[(p, category)] for p in team2) / len(team2)
             avg1 = sum(current[(p, category)] for p in team1) / len(team1)
             e1 = expected_score(avg1, avg2)
-            score = 1.0 if match["winning_team"] == 1 else 0.0
-            w = seed_weight(match["seed"])
-            delta = w * K_FACTOR * (score - e1)
-            updates = [(p, delta) for p in team1] + [(p, -delta) for p in team2]
+            delta1 = _side_delta(w_win, w_loss, score1, e1)
+            delta2 = _side_delta(w_win, w_loss, 1.0 - score1, 1.0 - e1)
+            updates = [(p, delta1) for p in team1] + [(p, delta2) for p in team2]
 
         for pid, d in updates:
             current[(pid, category)] += d

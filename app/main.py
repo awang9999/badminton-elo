@@ -17,6 +17,8 @@ from app.ratings import (
     COMPOSITE_WEIGHTS_GIRLS,
     K_FACTOR,
     START_RATING,
+    TIER_LOSS_WEIGHT,
+    TIER_WIN_WEIGHT,
     composite_rating,
     expected_score,
     get_ratings_by_player,
@@ -657,7 +659,8 @@ def how_it_works(request: Request):
                    start_rating=START_RATING, k_factor=K_FACTOR,
                    weights_boys=COMPOSITE_WEIGHTS_BOYS,
                    weights_girls=COMPOSITE_WEIGHTS_GIRLS,
-                   event_order=CATEGORIES, labels=EVENT_LABELS)
+                   event_order=CATEGORIES, labels=EVENT_LABELS,
+                   tier_win=TIER_WIN_WEIGHT, tier_loss=TIER_LOSS_WEIGHT)
 
 
 @app.get("/healthz")

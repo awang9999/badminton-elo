@@ -107,10 +107,12 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
   1st ×1, 2nd ×2/3, 3rd ×1/3, unknown ×1 — mirrors the 3/2/1 meet scoring.
 - Match context: a match is a league lineup (`seed` 1/2/3) or an invitational
   tier (`tier`: pals = level 1, ccs = level 2, norcal = level 3), never both.
-  Tiers are stored for review; they don't change weights yet (invitational
-  games count at full weight).
+  Tier matches are weighted asymmetrically — wins ×1.25, losses ×0.75 —
+  because invitationals require significant filtering to enter; league and
+  unknown-lineup matches stay symmetric.
 - Processing order: all matches sorted by date (stable, file order breaks ties).
-- Singles events: standard Elo — expected score from rating difference, symmetric update.
+- Singles events: standard Elo — expected score from rating difference;
+  symmetric update for league matches, asymmetric for invitational tiers.
 - Doubles events: opposing team's expected score is computed from the two
   opponents' **average** rating; both teammates update symmetrically against it.
 - Optional (flag as stretch): point-differential weighting, e.g. multiply K by

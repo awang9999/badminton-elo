@@ -45,14 +45,16 @@ notes for contributors:
 - Five **independent rating pools**: `boys_singles`, `girls_singles`, `boys_doubles`,
   `girls_doubles`, `mixed_doubles`. First match in an event starts a player at 1500.
 - Standard Elo: `E = 1 / (1 + 10^((opp − self)/400))`, update `R += K × W × (S − E)`
-  with `K = 32` and lineup weight `W`. Winner/loser changes are symmetric.
+  with `K = 32` and lineup weight `W`. League-match winner/loser changes are
+  symmetric; invitational tiers are asymmetric (see Lineup weighting).
 - Doubles events: the opposing team is represented by the **average rating of its
   two players**; both teammates receive the same delta.
 - **Lineup weighting (W)**: first-seed games move ratings by the full K,
   second-seed by 2/3, third-seed by 1/3 — mirroring the league's 3/2/1 meet
-  scoring. Games with no recorded lineup (e.g. invitational matches) count
-  fully. Scores within a match don't affect movement (no point-differential
-  weighting — that's a candidate future enhancement).
+  scoring. Invitational matches (a tier instead of a lineup) are weighted
+  asymmetrically: wins ×1.25, losses ×0.75 — they require significant
+  filtering to enter. Scores within a match don't affect movement (no
+  point-differential weighting — that's a candidate future enhancement).
 - **Composite** = weighted average over the eligible events a player has
   played (weights renormalized). Boys play BS/BD/MX, girls play GS/GD/MX;
   per-gender weights (40/30/30) sum to the full 1.0 in
@@ -134,8 +136,9 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
   Weights rating movement: 1st ×1, 2nd ×2/3, 3rd ×1/3.
 - `tier` (optional): invitational level — `pals`, `ccs`, or `norcal`
   (PALs = level 1, CCS = level 2, NorCal = level 3). A match is a league
-  lineup (`seed`) or an invitational tier, not both. Tiers are stored for
-  review; they don't change rating weights yet.
+  lineup (`seed`) or an invitational tier, not both. Tier matches are
+  weighted asymmetrically: wins ×1.25, losses ×0.75 (`TIER_WIN_WEIGHT` /
+  `TIER_LOSS_WEIGHT` in `app/ratings.py`).
 - `team*_school`: the pair's school, **stored on the match as reported** —
   meet attribution and match-up cards don't depend on a player's current
   school record.

@@ -44,8 +44,9 @@
     where <strong>S</strong> is the actual result (1 for a win, 0 for a loss),
     <strong>K = {{ k_factor|int }}</strong> is the maximum points that can move in
     one match, and <strong>W</strong> is the lineup weight (see Lineup weighting
-    below). The winner and loser updates are symmetric: whatever the winner
-    gains, the loser loses.
+    below). In league matches the winner and loser updates are symmetric:
+    whatever the winner gains, the loser loses; invitational matches are
+    asymmetric (see Lineup weighting).
   </p>
   <p>
     <strong>Example:</strong> two players both rated 1500 face each other. Each has
@@ -66,10 +67,13 @@
     one-third. Both teams share the same weight, so updates stay symmetric.
   </p>
   <p>
-    Games with no recorded lineup — e.g. invitational matches, which are
-    recorded with their tier (PALs, CCS, or NorCal) instead — count at full
-    weight for now. The weights live in <code>SEED_WEIGHTS</code> in
-    <code>app/ratings.py</code>.
+    Invitational matches — recorded with their tier (PALs, CCS, or NorCal)
+    instead of a lineup — require significant filtering just to compete, so
+    they are weighted asymmetrically: a <strong>win counts for more</strong>
+    (×{{ tier_win }}) and a <strong>loss costs less</strong> (×{{ tier_loss }}).
+    League matches keep symmetric updates. The weights live in
+    <code>SEED_WEIGHTS</code> and <code>TIER_WIN_WEIGHT</code> /
+    <code>TIER_LOSS_WEIGHT</code> in <code>app/ratings.py</code>.
   </p>
 </div>
 
