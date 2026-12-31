@@ -35,7 +35,7 @@
 
 <div class="card">
   {% if rows %}
-  <table>
+  <div class="table-scroll"><table>
     <thead><tr><th>#</th><th>Player</th><th>School</th><th>Rating</th><th>W–L</th></tr></thead>
     <tbody>
     {% for r in rows %}
@@ -48,7 +48,7 @@
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}
   <p class="muted">No rated players for this selection. <a href="/ingest">Ingest a CSV</a> to get started.</p>
   {% endif %}

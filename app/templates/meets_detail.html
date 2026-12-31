@@ -25,7 +25,7 @@
         <span class="muted" style="font-weight:400;">({{ sec.entries|length }} of {{ lineups_per_event }} lineups)</span>
       {% endif %}
     </h3>
-    <table>
+    <div class="table-scroll"><table>
       <tbody>
       {% for e in sec.entries %}
         <tr>
@@ -43,7 +43,7 @@
         </tr>
       {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   </div>
   {% endfor %}
 {% else %}

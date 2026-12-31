@@ -33,11 +33,11 @@
 {% elif not gainers and not decliners %}
 <div class="card"><p class="muted">No rating changes in this window for {{ labels[category] }}.</p></div>
 {% else %}
-<div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+<div class="two-col">
   <div class="card">
     <h3 style="margin-top:0;" class="win">Biggest gainers</h3>
     {% if gainers %}
-    <table>
+    <div class="table-scroll"><table>
       <thead><tr><th>#</th><th>Player</th><th>School</th><th>Before</th><th>Now</th><th>Change</th></tr></thead>
       <tbody>
       {% for r in gainers %}
@@ -51,7 +51,7 @@
         </tr>
       {% endfor %}
       </tbody>
-    </table>
+    </table></div>
     {% else %}
     <p class="muted">None in this window.</p>
     {% endif %}
@@ -59,7 +59,7 @@
   <div class="card">
     <h3 style="margin-top:0; color:#b3452f;">Biggest decliners</h3>
     {% if decliners %}
-    <table>
+    <div class="table-scroll"><table>
       <thead><tr><th>#</th><th>Player</th><th>School</th><th>Before</th><th>Now</th><th>Change</th></tr></thead>
       <tbody>
       {% for r in decliners %}
@@ -73,7 +73,7 @@
         </tr>
       {% endfor %}
       </tbody>
-    </table>
+    </table></div>
     {% else %}
     <p class="muted">None in this window.</p>
     {% endif %}

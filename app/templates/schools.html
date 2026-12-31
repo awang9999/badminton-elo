@@ -17,7 +17,7 @@
 
 <div class="card">
   {% if rows %}
-  <table>
+  <div class="table-scroll"><table>
     <thead><tr><th>#</th><th>School</th><th>Players</th><th>Avg Composite</th><th>Meet Record</th><th>Top Player</th></tr></thead>
     <tbody>
     {% for r in rows %}
@@ -40,7 +40,7 @@
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}
   <p class="muted">No schools yet. <a href="/ingest">Ingest match data</a> to get started.</p>
   {% endif %}

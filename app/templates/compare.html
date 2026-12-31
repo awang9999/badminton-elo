@@ -57,7 +57,7 @@
 <div class="card">
   <h3>Head-to-head ({{ h2h|length }})</h3>
   {% if h2h %}
-  <table>
+  <div class="table-scroll"><table>
     <thead><tr><th>Date</th><th>Category</th><th>Match</th><th>Score</th><th>Winner</th></tr></thead>
     <tbody>
     {% for m in h2h %}
@@ -70,7 +70,7 @@
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}
   <p class="muted">These players have not met yet.</p>
   {% endif %}

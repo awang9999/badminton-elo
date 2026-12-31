@@ -42,6 +42,24 @@
                      border-radius: 6px; cursor: pointer; font-size: 0.95rem; }
     .error-list { color: #b3452f; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; }
+    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 720px) {
+      header { padding: 0.6rem 0.9rem; }
+      .searchbox { flex: 1; margin-left: auto; }
+      .searchbox input { width: 100%; }
+      nav { width: 100%; order: 3; display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; }
+      nav a { margin-right: 0; display: inline-block; padding: 0.3rem 0; }
+      main { margin: 0.9rem auto; padding: 0 0.65rem; }
+      .card { padding: 0.8rem 0.9rem; }
+      th, td { padding: 0.4rem 0.45rem; }
+      th { font-size: 0.72rem; }
+      table { font-size: 0.9rem; }
+      .rating-big { font-size: 1.6rem; }
+      .tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.3rem; }
+      .tabs a, .tabs button { flex: 0 0 auto; }
+      .two-col { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>

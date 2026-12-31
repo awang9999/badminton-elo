@@ -73,7 +73,7 @@
     counts for more</strong> and a <strong>loss costs less</strong>. League
     matches keep symmetric updates.
   </p>
-  <table>
+  <div class="table-scroll"><table>
     <thead><tr><th>Match context</th><th>Win weight</th><th>Loss weight</th></tr></thead>
     <tbody>
       <tr>
@@ -88,7 +88,7 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p class="muted">
     Weights live in <code>SEED_WEIGHTS</code> and <code>TIER_WEIGHTS</code>
     in <code>app/ratings.py</code>.
@@ -117,14 +117,14 @@
     clamped to [{{ diff_min }}, {{ diff_max }}]:
   </p>
   <pre style="background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.8rem;">factor = clamp(1 + (margin - {{ diff_center|int }}) / {{ diff_scale|int }}, {{ diff_min }}, {{ diff_max }})</pre>
-  <table>
+  <div class="table-scroll"><table>
     <thead><tr><th>Match (from the winner's view)</th><th>Factor</th></tr></thead>
     <tbody>
       {% for label, f in diff_examples %}
       <tr><td>{{ label }}</td><td><strong>×{{ "%.3f"|format(f) }}</strong></td></tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p class="muted">
     Matches without reported scores — walkovers, retirements, result-only
     rows — move at face value (×1.0).
@@ -139,7 +139,7 @@
     the weighted average of the eligible events they have actually played
     (weights renormalized across those). Current placeholder weights:
   </p>
-  <table>
+  <div class="table-scroll"><table>
     <thead><tr><th>Event</th><th>Boys</th><th>Girls</th></tr></thead>
     <tbody>
       {% for c in event_order %}
@@ -150,7 +150,7 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   <p class="muted">
     These weights are placeholders pending real-season data; they live in one
     place in the code and are easy to retune.
@@ -159,7 +159,7 @@
 
 <div class="card">
   <h3 style="margin-top:0;">Constants</h3>
-  <table>
+  <div class="table-scroll"><table>
     <tbody>
       <tr><td>Starting rating</td><td>{{ start_rating|int }}</td></tr>
       <tr><td>K-factor (max points per match)</td><td>{{ k_factor|int }}</td></tr>
@@ -167,6 +167,6 @@
       <tr><td>Rating scale</td><td>standard Elo (400-point divisor)</td></tr>
       <tr><td>Recompute policy</td><td>full recalculation from all matches, in date order</td></tr>
     </tbody>
-  </table>
+  </table></div>
 </div>
 {% endblock %}
