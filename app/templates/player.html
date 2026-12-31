@@ -50,7 +50,7 @@
     <tbody>
     {% for p in placings %}
       <tr>
-        <td>{{ p.date }}</td>
+        <td class="nowrap">{{ p.date }}</td>
         <td class="muted">{{ p.tournament or '—' }}</td>
         <td class="muted" title="{{ p.category.replace('_', ' ') }}">{{ labels[p.category] }}</td>
         <td><strong>{{ ordinal(p.placement) }}</strong></td>
@@ -72,7 +72,7 @@
     <tbody>
     {% for m in matches %}
       <tr>
-        <td>{{ m.date }}</td>
+        <td class="nowrap">{{ m.date }}</td>
         <td class="muted">{{ m.category.replace('_', ' ') }}</td>
         <td class="muted">{{ m.source }}</td>
         <td>{{ m.teams }}</td>
