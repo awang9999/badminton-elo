@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Movers — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Movers</h1>
+
+<div class="card">
+  <form method="get" action="/movers" style="display:flex; gap:0.75rem; align-items:end; flex-wrap:wrap;">
+    <input type="hidden" name="category" value="{{ category }}">
+    <label class="muted">From<br>
+      <input type="date" name="date_from" value="{{ date_from }}"
+             style="padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+    </label>
+    <label class="muted">To<br>
+      <input type="date" name="date_to" value="{{ date_to }}"
+             style="padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+    </label>
+    <button class="primary" type="submit">Apply</button>
+    {% if season_lo %}
+      <a class="muted" href="/movers?category={{ category }}">Full season</a>
+    {% endif %}
+  </form>
+  <div class="tabs" style="margin-top: 0.75rem;">
+    {% for c in categories %}
+      <a href="/movers?category={{ c }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
+         title="{{ c.replace('_', ' ') }}"
+         class="{{ 'active' if category == c }}">{{ labels[c] }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+{% if not season_lo %}
+<div class="card"><p class="muted">No matches ingested yet. <a href="/ingest">Ingest a CSV</a> to get started.</p></div>
+{% elif not gainers and not decliners %}
+<div class="card"><p class="muted">No rating changes in this window for {{ labels[category] }}.</p></div>
+{% else %}
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+  <div class="card">
+    <h3 style="margin-top:0;" class="win">Biggest gainers</h3>
+    {% if gainers %}
+    <table>
+      <thead><tr><th>#</th><th>Player</th><th>School</th><th>Before</th><th>Now</th><th>Change</th></tr></thead>
+      <tbody>
+      {% for r in gainers %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td><a href="/players/{{ r.id }}">{{ r.name }}</a></td>
+          <td class="muted">{{ r.school }}</td>
+          <td>{{ r.baseline }}</td>
+          <td><strong>{{ r.current }}</strong></td>
+          <td class="win">+{{ r.change }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">None in this window.</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0; color:#b3452f;">Biggest decliners</h3>
+    {% if decliners %}
+    <table>
+      <thead><tr><th>#</th><th>Player</th><th>School</th><th>Before</th><th>Now</th><th>Change</th></tr></thead>
+      <tbody>
+      {% for r in decliners %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td><a href="/players/{{ r.id }}">{{ r.name }}</a></td>
+          <td class="muted">{{ r.school }}</td>
+          <td>{{ r.baseline }}</td>
+          <td><strong>{{ r.current }}</strong></td>
+          <td class="loss">{{ r.change }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">None in this window.</p>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<p class="muted" style="margin-top:1rem;">
+  Change = rating now vs. the player's last match before the window start
+  (players whose first match falls inside the window start from {{ start_rating|int }}).
+</p>
+{% endblock %}

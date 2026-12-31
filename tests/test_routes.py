@@ -194,6 +194,50 @@ def test_compare_equal_ratings_predicts_fifty(client, tmp_path):
     assert "50% win probability" in r.text
 
 
+def _seed_movers(client, tmp_path):
+    p = tmp_path / "movers.csv"
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(COMPARE_HEADER)
+        # UpGuy beats IdleGuy early, then DownGuy later.
+        w.writerow(["2026-01-01", "boys_singles", "UpGuy", "", "S", "IdleGuy", "", "S", "21-10", "21-10", "", "1"])
+        w.writerow(["2026-02-01", "boys_singles", "UpGuy", "", "S", "DownGuy", "", "S", "21-10", "21-10", "", "1"])
+    conn = db_module.get_connection()
+    db_module.init_db(conn)
+    ingest_csv(conn, p)
+    recompute_all(conn)
+    conn.close()
+
+
+def test_movers_window_filters_inactive_players(client, tmp_path):
+    _seed_movers(client, tmp_path)
+    # Window after UpGuy's first match: he gained (vs DownGuy), DownGuy dropped
+    # from the 1500 baseline, IdleGuy had no matches in the window -> excluded.
+    r = client.get("/movers", params={"category": "boys_singles",
+                                      "date_from": "2026-01-15", "date_to": "2026-02-15"})
+    assert r.status_code == 200
+    assert "UpGuy" in r.text and "DownGuy" in r.text
+    assert "IdleGuy" not in r.text
+    # Gainers section renders before decliners.
+    assert r.text.index("UpGuy") < r.text.index("DownGuy")
+
+
+def test_movers_full_season_default(client, tmp_path):
+    _seed_movers(client, tmp_path)
+    r = client.get("/movers", params={"category": "boys_singles"})
+    assert r.status_code == 200
+    # Full season includes IdleGuy's early loss.
+    assert "IdleGuy" in r.text
+
+
+def test_movers_invalid_dates_fall_back(client, tmp_path):
+    _seed_movers(client, tmp_path)
+    r = client.get("/movers", params={"category": "boys_singles", "date_from": "garbage",
+                                      "date_to": "also-bad"})
+    assert r.status_code == 200
+    assert "UpGuy" in r.text
+
+
 def test_how_it_works_page(client):
     r = client.get("/how-it-works")
     assert r.status_code == 200

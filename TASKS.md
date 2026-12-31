@@ -80,10 +80,10 @@ committable and testable.
 - **Acceptance**: compare page shows predicted outcome for any two rated players.
 
 ## Task P3: Movers page (rating trends over a date range)
-- [ ] `/movers`: from/to date inputs (default = full season), event tabs (5 events)
-- [ ] Per player/event: baseline = last snapshot before `from` (else 1500), current = last snapshot through `to`; only players active in range
-- [ ] Top 10 gainers + top 10 decliners tables
-- [ ] Nav link; tests with hand-computed scenarios
+- [x] `/movers`: from/to date inputs (default = full season), event tabs (5 events)
+- [x] Per player/event: baseline = last snapshot before `from` (else 1500), current = last snapshot through `to`; only players active in range
+- [x] Top 10 gainers + top 10 decliners tables
+- [x] Nav link; tests with hand-computed scenarios
 - **Acceptance**: movers page reflects rating changes within the selected window.
 
 ## Task P4: Meets + placings capture

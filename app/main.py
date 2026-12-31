@@ -8,6 +8,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.db import get_connection, init_db
 from app.ingest import ingest_csv, ingest_row
+from app.ingest import DATE_RE
 from app.players import MergeError, find_player_by_name, merge_players, merge_preview
 from app.ratings import (
     COMPOSITE_WEIGHTS,
@@ -271,6 +272,57 @@ def compare(request: Request, a: int = 0, b: int = 0, category: str = ""):
                "b": [hb.get(d) for d in dates]},
         h2h=h2h,
     )
+
+
+@app.get("/movers", response_class=HTMLResponse)
+def movers(request: Request, date_from: str = "", date_to: str = "",
+           category: str = ""):
+    """Biggest rating gainers/decliners within a date range, per event."""
+    conn = get_connection()
+    try:
+        bounds = conn.execute("SELECT MIN(date) AS lo, MAX(date) AS hi FROM matches").fetchone()
+        lo, hi = bounds["lo"], bounds["hi"]
+        if category not in CATEGORIES:
+            category = CATEGORIES[0]
+        d_from = date_from if DATE_RE.match(date_from or "") else (lo or "")
+        d_to = date_to if DATE_RE.match(date_to or "") else (hi or "")
+        if d_from and d_to and d_from > d_to:
+            d_from, d_to = d_to, d_from
+
+        gainers: list[dict] = []
+        decliners: list[dict] = []
+        if lo:
+            rows = []
+            for p in conn.execute("SELECT id, name, school FROM players"):
+                hist = conn.execute(
+                    """SELECT date, rating FROM rating_history
+                       WHERE player_id = ? AND category = ? ORDER BY date, match_id""",
+                    (p["id"], category),
+                ).fetchall()
+                in_range = [h for h in hist if d_from <= h["date"] <= d_to]
+                if not in_range:
+                    continue
+                before = [h for h in hist if h["date"] < d_from]
+                baseline = before[-1]["rating"] if before else START_RATING
+                current = [h for h in hist if h["date"] <= d_to][-1]["rating"]
+                change = current - baseline
+                if abs(change) < 0.05:
+                    continue
+                rows.append({
+                    "id": p["id"], "name": p["name"], "school": p["school"],
+                    "baseline": round(baseline, 1), "current": round(current, 1),
+                    "change": round(change, 1),
+                })
+            gainers = sorted((r for r in rows if r["change"] > 0),
+                             key=lambda r: (-r["change"], r["name"]))[:10]
+            decliners = sorted((r for r in rows if r["change"] < 0),
+                               key=lambda r: (r["change"], r["name"]))[:10]
+    finally:
+        conn.close()
+    return _render(request, "movers.html", gainers=gainers, decliners=decliners,
+                   category=category, categories=CATEGORIES, labels=EVENT_LABELS,
+                   date_from=d_from, date_to=d_to, season_lo=lo, season_hi=hi,
+                   start_rating=START_RATING)
 
 
 @app.get("/options")
