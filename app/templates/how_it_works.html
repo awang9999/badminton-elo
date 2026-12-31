@@ -67,13 +67,31 @@
     one-third. Both teams share the same weight, so updates stay symmetric.
   </p>
   <p>
-    Invitational matches — recorded with their tier (PALs, CCS, or NorCal)
-    instead of a lineup — require significant filtering just to compete, so
-    they are weighted asymmetrically: a <strong>win counts for more</strong>
-    (×{{ tier_win }}) and a <strong>loss costs less</strong> (×{{ tier_loss }}).
-    League matches keep symmetric updates. The weights live in
-    <code>SEED_WEIGHTS</code> and <code>TIER_WIN_WEIGHT</code> /
-    <code>TIER_LOSS_WEIGHT</code> in <code>app/ratings.py</code>.
+    Invitational matches — recorded with their tier instead of a lineup —
+    require significant filtering just to compete, and each level above
+    standard league matches shifts the weights further: a <strong>win
+    counts for more</strong> and a <strong>loss costs less</strong>. League
+    matches keep symmetric updates.
+  </p>
+  <table>
+    <thead><tr><th>Match context</th><th>Win weight</th><th>Loss weight</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>League — seeded lineup</td>
+        <td colspan="2" class="muted">lineup seed weight, symmetric</td>
+      </tr>
+      {% for tier, weights in tier_weights.items() %}
+      <tr>
+        <td>{{ tier_labels[tier] }} invitational</td>
+        <td>×{{ weights[0] }}</td>
+        <td>×{{ weights[1] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">
+    Weights live in <code>SEED_WEIGHTS</code> and <code>TIER_WEIGHTS</code>
+    in <code>app/ratings.py</code>.
   </p>
 </div>
 

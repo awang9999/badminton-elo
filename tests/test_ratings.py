@@ -117,21 +117,44 @@ def test_seed_weight_helper():
     assert seed_weight(None) == 1.0
 
 
-def test_tier_match_asymmetric_weights(tmp_path, conn):
-    # CCS invitational at equal ratings: the win is amplified (1.25 × 16 = 20)
-    # and the loss dampened (0.75 × 16 = 12) — no longer symmetric.
+def _tier_ratings(tmp_path, conn, rows):
     p = tmp_path / "tier.csv"
     with open(p, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(HEADER + ["seed", "tier"])
-        w.writerow(["2026-01-01", "boys_singles", "A Win", "", "X",
-                    "B Loss", "", "X", "21-10", "21-10", "", "1", "", "ccs"])
+        w.writerows(rows)
     ingest_csv(conn, p)
     recompute_all(conn)
-    got = {r["name"]: r["rating"] for r in conn.execute(
+    return {r["name"]: r["rating"] for r in conn.execute(
         "SELECT p.name, r.rating FROM ratings r JOIN players p ON p.id = r.player_id")}
-    assert got["A Win"] == pytest.approx(1520.0)
-    assert got["B Loss"] == pytest.approx(1488.0)
+
+
+def test_tier_match_asymmetric_weights(tmp_path, conn):
+    # CCS invitational (level 2, x1.2/x0.8) at equal ratings: the win is
+    # amplified (1.2 × 16 = 19.2) and the loss dampened (0.8 × 16 = 12.8).
+    got = _tier_ratings(tmp_path, conn, [
+        ["2026-01-01", "boys_singles", "A Win", "", "X",
+         "B Loss", "", "X", "21-10", "21-10", "", "1", "", "ccs"],
+    ])
+    assert got["A Win"] == pytest.approx(1519.2)
+    assert got["B Loss"] == pytest.approx(1487.2)
+
+
+def test_tier_weights_scale_with_level(tmp_path, conn):
+    # NorCal > CCS > PALs > league: each level shifts win +0.1 / loss -0.1.
+    # At equal ratings (E = 0.5, base move 16):
+    #   PALs (1.1/0.9):   win +17.6, loss -14.4
+    #   NorCal (1.3/0.7): win +20.8, loss -11.2
+    got = _tier_ratings(tmp_path, conn, [
+        ["2026-01-01", "boys_singles", "P Win", "", "X",
+         "Q Loss", "", "X", "21-10", "21-10", "", "1", "", "pals"],
+        ["2026-01-02", "boys_singles", "R Win", "", "X",
+         "S Loss", "", "X", "21-10", "21-10", "", "1", "", "norcal"],
+    ])
+    assert got["P Win"] == pytest.approx(1517.6)
+    assert got["Q Loss"] == pytest.approx(1485.6)
+    assert got["R Win"] == pytest.approx(1520.8)
+    assert got["S Loss"] == pytest.approx(1488.8)
 
 
 def test_untiered_matches_stay_symmetric(tmp_path, conn):

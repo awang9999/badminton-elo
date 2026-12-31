@@ -52,9 +52,10 @@ notes for contributors:
 - **Lineup weighting (W)**: first-seed games move ratings by the full K,
   second-seed by 2/3, third-seed by 1/3 — mirroring the league's 3/2/1 meet
   scoring. Invitational matches (a tier instead of a lineup) are weighted
-  asymmetrically: wins ×1.25, losses ×0.75 — they require significant
-  filtering to enter. Scores within a match don't affect movement (no
-  point-differential weighting — that's a candidate future enhancement).
+  asymmetrically by level — PALs ×1.1/×0.9, CCS ×1.2/×0.8, NorCal ×1.3/×0.7
+  (win/loss) — they require significant filtering to enter. Scores within a
+  match don't affect movement (no point-differential weighting — that's a
+  candidate future enhancement).
 - **Composite** = weighted average over the eligible events a player has
   played (weights renormalized). Boys play BS/BD/MX, girls play GS/GD/MX;
   per-gender weights (40/30/30) sum to the full 1.0 in
@@ -136,9 +137,10 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
   Weights rating movement: 1st ×1, 2nd ×2/3, 3rd ×1/3.
 - `tier` (optional): invitational level — `pals`, `ccs`, or `norcal`
   (PALs = level 1, CCS = level 2, NorCal = level 3). A match is a league
-  lineup (`seed`) or an invitational tier, not both. Tier matches are
-  weighted asymmetrically: wins ×1.25, losses ×0.75 (`TIER_WIN_WEIGHT` /
-  `TIER_LOSS_WEIGHT` in `app/ratings.py`).
+  lineup (`seed`) or an invitational tier, not both. Tiers sit above league
+  matches and scale by level (NorCal > CCS > PALs): `TIER_WEIGHTS` in
+  `app/ratings.py` — PALs ×1.1/×0.9, CCS ×1.2/×0.8, NorCal ×1.3/×0.7
+  (win/loss).
 - `team*_school`: the pair's school, **stored on the match as reported** —
   meet attribution and match-up cards don't depend on a player's current
   school record.

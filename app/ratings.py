@@ -10,12 +10,18 @@ K_FACTOR = 32.0
 # moves ratings by the full K, second-seed by 2/3, third-seed by 1/3. Games
 # with no recorded lineup and no tier count at full weight.
 SEED_WEIGHTS = {1: 1.0, 2: 2.0 / 3.0, 3: 1.0 / 3.0}
-# Invitationals (PALs/CCS/NorCal) require significant filtering just to
-# compete: wins there count for more than league wins, losses cost less.
-# Applied asymmetrically — the winning side uses the win weight, the losing
-# side the loss weight.
-TIER_WIN_WEIGHT = 1.25
-TIER_LOSS_WEIGHT = 0.75
+# Invitationals sit above standard league matches and require significant
+# filtering to enter: wins there count for more, losses cost less. Each
+# level above league shifts the weights one more step (win +0.1, loss
+# -0.1); league and unseeded matches stay at the (1.0, 1.0) baseline.
+#   PALs (level 1):   win x1.1, loss x0.9
+#   CCS  (level 2):   win x1.2, loss x0.8
+#   NorCal (level 3): win x1.3, loss x0.7
+TIER_WEIGHTS = {
+    "pals": (1.1, 0.9),
+    "ccs": (1.2, 0.8),
+    "norcal": (1.3, 0.7),
+}
 
 
 def seed_weight(seed) -> float:
@@ -29,11 +35,13 @@ def match_weights(match) -> tuple[float, float]:
     """(winner, loser) K multipliers for one match.
 
     Seeded league matches scale both sides by the lineup seed (the 3/2/1
-    rule); invitational tiers amplify wins and dampen losses. Matches with
-    neither seed nor tier count at full weight on both sides.
+    rule); invitational tiers shift wins up and losses down by level
+    (TIER_WEIGHTS). Matches with neither seed nor tier stay symmetric at
+    full weight.
     """
-    if match["tier"]:
-        return TIER_WIN_WEIGHT, TIER_LOSS_WEIGHT
+    tier_weights = TIER_WEIGHTS.get(match["tier"] or "")
+    if tier_weights:
+        return tier_weights
     w = seed_weight(match["seed"])
     return w, w
 
