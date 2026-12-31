@@ -133,9 +133,11 @@ winner is given it must be one of the two schools. Shown on `/meets`.
 
 League meet scoring: within each event, the first-seeded lineup's winner gets
 3 points, second-seeded 2, third-seeded 1 — five events, so a full meet totals
-30. When lineups are fully recorded but the total wasn't reported, the total
-can be inferred from match results (inferred rows are noted as such in the
-seed file). Meets with only first-seed lineups recorded cannot be inferred.
+30. When all three lineups per event are recorded but the total wasn't
+reported, the total can be inferred from match results (inferred rows are
+noted as such in the seed file). Meets with only first-seed lineups recorded
+cannot be inferred: other schools in the league report just their first-seed
+games, so totals for those meets must come from league records instead.
 
 ### Placings (tournament results)
 
