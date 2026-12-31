@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app.db import get_connection, init_db
-from app.ingest import ingest_csv, ingest_row
+from app.ingest import ingest_csv, ingest_row, validate_meet_row
 from app.ingest import DATE_RE, ingest_auto
 from app.players import (
     MergeError, find_players_by_name, merge_players, merge_preview,
@@ -447,16 +447,123 @@ def _ordinal(n: int) -> str:
     return f"{n}{suffix}"
 
 
+SEED_LABELS = {1: "1st", 2: "2nd", 3: "3rd"}
+TIER_LABELS = {"pals": "PALs", "ccs": "CCS", "norcal": "NorCal"}
+
+
+def _context_label(match) -> str:
+    """Display label for a match's context: league seed or invitational tier."""
+    if match["seed"]:
+        return SEED_LABELS.get(match["seed"], "")
+    return TIER_LABELS.get(match["tier"] or "", "")
+
+
 @app.get("/meets", response_class=HTMLResponse)
-def meets_page(request: Request):
+def meets_page(request: Request, saved: str = "", error: str = ""):
     conn = get_connection()
     try:
         meets = conn.execute(
             "SELECT * FROM meets ORDER BY date DESC, id DESC"
         ).fetchall()
+        schools = [r["school"] for r in conn.execute(
+            "SELECT DISTINCT school FROM players ORDER BY school")]
     finally:
         conn.close()
-    return _render(request, "meets.html", meets=meets, ordinal=_ordinal)
+    return _render(request, "meets.html", meets=meets, ordinal=_ordinal,
+                   saved=saved, error=error, schools=schools)
+
+
+@app.post("/meets")
+def meet_create(
+    request: Request,
+    date: str = Form(...),
+    venue: str = Form(""),
+    school_a: str = Form(...),
+    school_b: str = Form(...),
+    score_a: str = Form(""),
+    score_b: str = Form(""),
+    winner: str = Form(""),
+    note: str = Form(""),
+):
+    row = {
+        "date": date, "venue": venue,
+        "school_a": school_a, "school_b": school_b,
+        "score_a": score_a, "score_b": score_b,
+        "winner": winner, "note": note,
+    }
+    errors, cleaned = validate_meet_row(row, "meet:")
+    from urllib.parse import quote
+    if errors:
+        return RedirectResponse(
+            "/meets?error=" + quote("; ".join(errors)), status_code=303)
+    conn = get_connection()
+    try:
+        init_db(conn)
+        conn.execute(
+            """INSERT INTO meets
+               (date, venue, school_a, school_b, score_a, score_b, winner, note, source_file)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual form')""",
+            (cleaned["date"], cleaned["venue"], cleaned["school_a"], cleaned["school_b"],
+             cleaned["score_a"], cleaned["score_b"], cleaned["winner"], cleaned["note"]),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return RedirectResponse("/meets?saved=1", status_code=303)
+
+
+@app.get("/meets/{meet_id:int}", response_class=HTMLResponse)
+def meet_detail(request: Request, meet_id: int):
+    """One league meet: header plus the full match-up card for that date/pair."""
+    conn = get_connection()
+    try:
+        meet = conn.execute("SELECT * FROM meets WHERE id = ?", (meet_id,)).fetchone()
+        if not meet:
+            return _render(request, "error.html", message="Meet not found", code=404)
+        # Team schools live on the players table (identity is name+school),
+        # so join through team1_p1 / team2_p1 (both NOT NULL) and filter by
+        # the meet's school pair.
+        rows = conn.execute(
+            """SELECT m.*, t1.school AS team1_school, t2.school AS team2_school
+               FROM matches m
+               JOIN players t1 ON t1.id = m.team1_p1
+               JOIN players t2 ON t2.id = m.team2_p1
+               WHERE m.date = ?
+               ORDER BY m.id""",
+            (meet["date"],),
+        ).fetchall()
+        pair = {meet["school_a"].casefold(), meet["school_b"].casefold()}
+        matches = [m for m in rows
+                   if {m["team1_school"].casefold(),
+                       m["team2_school"].casefold()} == pair]
+        names = {r["id"]: r["name"]
+                 for r in conn.execute("SELECT id, name FROM players")}
+    finally:
+        conn.close()
+
+    def team_label(p1, p2) -> str:
+        return " / ".join(names.get(pid, "?") for pid in (p1, p2) if pid)
+
+    sections = []
+    for cat in CATEGORIES:
+        cat_matches = [m for m in matches if m["category"] == cat]
+        if not cat_matches:
+            continue
+        cat_matches.sort(key=lambda m: (m["seed"] is None, m["seed"] or 0, m["id"]))
+        sections.append({
+            "category": cat,
+            "entries": [{
+                "context": _context_label(m),
+                "team1": team_label(m["team1_p1"], m["team1_p2"]),
+                "team1_school": m["team1_school"],
+                "team2": team_label(m["team2_p1"], m["team2_p2"]),
+                "team2_school": m["team2_school"],
+                "games": ", ".join(g for g in (m["g1"], m["g2"], m["g3"]) if g)
+                         or "not reported",
+                "team1_won": m["winning_team"] == 1,
+            } for m in cat_matches],
+        })
+    return _render(request, "meets_detail.html", meet=meet, sections=sections)
 
 
 @app.post("/ingest/match", response_class=HTMLResponse)
@@ -474,8 +581,10 @@ async def ingest_match(
     game2: str = Form(...),
     game3: str = Form(""),
     winning_team: str = Form(...),
-    seed: str = Form(""),
+    context: str = Form(""),
 ):
+    # One "match context" select: league lineup seeds or invitational tiers.
+    context = (context or "").strip().casefold()
     row = {
         "date": date, "category": category,
         "team1_player1": team1_player1, "team1_player2": team1_player2,
@@ -483,7 +592,9 @@ async def ingest_match(
         "team2_player1": team2_player1, "team2_player2": team2_player2,
         "team2_school": team2_school,
         "game1": game1, "game2": game2, "game3": game3,
-        "winning_team": winning_team, "seed": seed,
+        "winning_team": winning_team,
+        "seed": context if context in ("1", "2", "3") else "",
+        "tier": context if context in ("pals", "ccs", "norcal") else "",
     }
     conn = get_connection()
     try:

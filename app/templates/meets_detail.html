@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ meet.school_a }} vs {{ meet.school_b }} ({{ meet.date }}) — Badminton Elo{% endblock %}
+{% block content %}
+<h1>
+  {% if meet.winner and meet.winner.casefold() == meet.school_a.casefold() %}<strong>{{ meet.school_a }}</strong>{% else %}{{ meet.school_a }}{% endif %}
+  vs
+  {% if meet.winner and meet.winner.casefold() == meet.school_b.casefold() %}<strong>{{ meet.school_b }}</strong>{% else %}{{ meet.school_b }}{% endif %}
+</h1>
+
+<div class="card">
+  <p class="muted" style="margin-top:0;">
+    {{ meet.date }}{% if meet.venue %} · {{ meet.venue }}{% endif %}
+    {% if meet.score_a is not none and meet.score_b is not none %} · <strong>{{ meet.score_a }}–{{ meet.score_b }}</strong>{% endif %}
+    {% if meet.winner %} · {{ meet.winner }} won{% endif %}
+    {% if meet.note %} · {{ meet.note }}{% endif %}
+  </p>
+</div>
+
+{% if sections %}
+  {% for sec in sections %}
+  <div class="card">
+    <h3 style="margin-top:0;">{{ sec.category.replace('_', ' ')|title }}</h3>
+    <table>
+      <tbody>
+      {% for e in sec.entries %}
+        <tr>
+          <td style="white-space: nowrap;">
+            {% if e.context %}<span class="pill">{{ e.context }}</span>{% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          <td>
+            {% if e.team1_won %}<strong>{{ e.team1 }}</strong>{% else %}{{ e.team1 }}{% endif %}
+            <span class="muted">({{ e.team1_school }})</span>
+            {% if e.team1_won %}def.{% else %}lost to{% endif %}
+            {% if e.team1_won %}{{ e.team2 }}{% else %}<strong>{{ e.team2 }}</strong>{% endif %}
+            <span class="muted">({{ e.team2_school }})</span>
+          </td>
+          <td class="muted" style="white-space: nowrap;">{{ e.games }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+{% else %}
+<div class="card">
+  <p class="muted">No individual match data recorded for this meet.</p>
+</div>
+{% endif %}
+
+<p><a href="/meets">← All meets</a></p>
+{% endblock %}

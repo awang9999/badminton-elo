@@ -28,7 +28,9 @@ a dashboard for leaderboards, player pages, and head-to-head comparisons.
 ```sql
 players(id, name, school, name_key, school_key)   -- identity = (name_key, school_key)
 matches(id, date, category, team1_p1, team1_p2, team2_p1, team2_p2,
-        g1, g2, g3, winning_team, seed, source_file)  -- seed = lineup 1/2/3, NULL = unknown
+        g1, g2, g3, winning_team, seed, tier, source_file)
+        -- seed = league lineup 1/2/3; tier = invitational level (pals/ccs/norcal);
+        -- a match carries one or the other (or neither = unknown)
 ratings(player_id, category, rating)              -- current rating per player per event
 rating_history(player_id, category, match_id, date, rating)  -- after each match
 ```
@@ -113,7 +115,7 @@ file, a `placement` header means a placings file, otherwise it's a matches file.
 ### Matches
 
 ```
-date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team,seed
+date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team,seed,tier
 ```
 
 - `date`: ISO `YYYY-MM-DD`
@@ -122,8 +124,12 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 - `game*`: `winner-loser` per game (e.g. `21-18`); `game3` empty for 2–0 wins.
   All three game fields empty = result-only match (winner recorded, scores not reported)
 - `winning_team`: `1` or `2`
-- `seed` (optional): lineup position — `1`, `2`, or `3`; empty = unknown lineup.
+- `seed` (optional): league lineup position — `1`, `2`, or `3`; empty = unknown.
   Weights rating movement: 1st ×1, 2nd ×2/3, 3rd ×1/3.
+- `tier` (optional): invitational level — `pals`, `ccs`, or `norcal`
+  (PALs = level 1, CCS = level 2, NorCal = level 3). A match is a league
+  lineup (`seed`) or an invitational tier, not both. Tiers are stored for
+  review; they don't change rating weights yet.
 - Players are identified by **name + school**: the same name at two different
   schools is two players (e.g. Justin Li of Westmoor vs Justin Li of South San
   Francisco). Spelling variants of one player are merged from the player page.
@@ -135,7 +141,9 @@ date,venue,school_a,school_b,score_a,score_b,winner,note
 ```
 
 Scores and winner are optional (useful when the total wasn't recorded); if a
-winner is given it must be one of the two schools. Shown on `/meets`.
+winner is given it must be one of the two schools. Shown on `/meets`, which
+also has a form to record a meet directly; each meet links to a detail page
+with the full match-up card (lineups, seeds/tiers, scores) for that date.
 
 League meet scoring: within each event, the first-seeded lineup's winner gets
 3 points, second-seeded 2, third-seeded 1 — five events, so a full meet totals

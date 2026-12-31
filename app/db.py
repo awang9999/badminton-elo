@@ -27,8 +27,10 @@ CREATE TABLE IF NOT EXISTS matches (
   g2 TEXT,
   g3 TEXT,
   winning_team INTEGER NOT NULL CHECK (winning_team IN (1, 2)),
-  seed INTEGER CHECK (seed IN (1, 2, 3)),  -- lineup position; NULL = unknown
-  source_file TEXT
+  seed INTEGER CHECK (seed IN (1, 2, 3)),        -- league lineup; NULL = unknown
+  tier TEXT CHECK (tier IN ('pals', 'ccs', 'norcal')),  -- invitational tier; NULL = league
+  source_file TEXT,
+  CHECK (seed IS NULL OR tier IS NULL)  -- a match is a league lineup OR an invitational tier
 );
 
 CREATE TABLE IF NOT EXISTS ratings (

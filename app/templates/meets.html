@@ -3,6 +3,17 @@
 {% block content %}
 <h1>Meets</h1>
 
+{% if saved %}
+<div class="card" style="border-color: var(--accent);">
+  <strong class="win">Meet recorded.</strong>
+</div>
+{% endif %}
+{% if error %}
+<div class="card" style="border-color: #b3452f;">
+  <strong style="color: #b3452f;">Meet not saved:</strong> {{ error }}
+</div>
+{% endif %}
+
 <div class="card">
   {% if meets %}
   <table>
@@ -13,9 +24,11 @@
         <td>{{ m.date }}</td>
         <td class="muted">{{ m.venue or '—' }}</td>
         <td>
-          {% if m.winner and m.winner.casefold() == m.school_a.casefold() %}<strong>{{ m.school_a }}</strong>{% else %}{{ m.school_a }}{% endif %}
-          vs
-          {% if m.winner and m.winner.casefold() == m.school_b.casefold() %}<strong>{{ m.school_b }}</strong>{% else %}{{ m.school_b }}{% endif %}
+          <a href="/meets/{{ m.id }}">
+            {% if m.winner and m.winner.casefold() == m.school_a.casefold() %}<strong>{{ m.school_a }}</strong>{% else %}{{ m.school_a }}{% endif %}
+            vs
+            {% if m.winner and m.winner.casefold() == m.school_b.casefold() %}<strong>{{ m.school_b }}</strong>{% else %}{{ m.school_b }}{% endif %}
+          </a>
         </td>
         <td>
           {% if m.score_a is not none and m.score_b is not none %}
@@ -28,10 +41,31 @@
         <td class="muted">{{ m.note or '' }}</td>
       </tr>
     {% endfor %}
-    </tbody>
   </table>
   {% else %}
-  <p class="muted">No meets recorded yet. Upload a meets CSV (columns: date, venue, school_a, school_b, score_a, score_b, winner, note) via <a href="/ingest">Ingest</a>.</p>
+  <p class="muted">No meets recorded yet. Record one below, or upload a meets CSV (columns: date, venue, school_a, school_b, score_a, score_b, winner, note) via <a href="/ingest">Ingest</a>.</p>
   {% endif %}
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Record a meet</h3>
+  <form method="post" action="/meets">
+    <datalist id="meetSchools">
+      {% for s in schools %}<option value="{{ s }}"></option>{% endfor %}
+    </datalist>
+    <div class="grid" style="margin-bottom: 0.6rem;">
+      <label>Date<br><input type="date" name="date" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>Venue<br><input type="text" name="venue" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>School A<br><input type="text" name="school_a" list="meetSchools" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>School B<br><input type="text" name="school_b" list="meetSchools" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+    </div>
+    <div class="grid" style="margin-bottom: 0.6rem;">
+      <label>Score A<br><input type="number" name="score_a" min="0" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>Score B<br><input type="number" name="score_b" min="0" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>Winner<br><input type="text" name="winner" list="meetSchools" placeholder="school name" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>Note<br><input type="text" name="note" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+    </div>
+    <button class="primary" type="submit">Save meet</button>
+  </form>
 </div>
 {% endblock %}

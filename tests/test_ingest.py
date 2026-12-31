@@ -74,6 +74,38 @@ def test_invalid_seed_rejected(tmp_path, conn):
     assert any("seed" in e for e in rep.errors)
 
 
+def test_tier_column_parsed(tmp_path, conn):
+    header = HEADER + ["tier"]
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1", "NorCal"],
+        ["2026-01-02", "boys_singles", "C", "", "S", "D", "", "S", "21-10", "21-10", "", "1", ""],
+    ], header=header)
+    ingest_csv(conn, p)
+    rows = conn.execute("SELECT seed, tier FROM matches ORDER BY id").fetchall()
+    assert rows[0]["seed"] is None and rows[0]["tier"] == "norcal"
+    assert rows[1]["tier"] is None
+
+
+def test_invalid_tier_rejected(tmp_path, conn):
+    header = HEADER + ["tier"]
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1", "wcal"],
+    ], header=header)
+    rep = ingest_csv(conn, p)
+    assert not rep.ok
+    assert any("tier" in e for e in rep.errors)
+
+
+def test_seed_and_tier_mutually_exclusive(tmp_path, conn):
+    header = HEADER + ["seed", "tier"]
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1", "1", "pals"],
+    ], header=header)
+    rep = ingest_csv(conn, p)
+    assert not rep.ok
+    assert any("not both" in e for e in rep.errors)
+
+
 def test_missing_columns(tmp_path, conn):
     p = tmp_path / "bad.csv"
     p.write_text("date,category\n2026-01-01,singles\n")

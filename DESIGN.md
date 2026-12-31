@@ -52,7 +52,10 @@ CREATE TABLE matches (
   g2 TEXT,
   g3 TEXT,                       -- NULL if 2-0
   winning_team INTEGER NOT NULL CHECK (winning_team IN (1, 2)),
-  seed INTEGER CHECK (seed IN (1, 2, 3))  -- lineup position; NULL = unknown
+  seed INTEGER CHECK (seed IN (1, 2, 3)),  -- league lineup; NULL = unknown
+  tier TEXT CHECK (tier IN ('pals', 'ccs', 'norcal')),  -- invitational tier
+  source_file TEXT,
+  CHECK (seed IS NULL OR tier IS NULL)  -- league lineup XOR invitational tier
 );
 
 CREATE TABLE ratings (
@@ -96,6 +99,10 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 - Starting rating: **1500** for a player's first match in each event.
 - K-factor: **32** (configurable constant), scaled by lineup seed weight:
   1st ×1, 2nd ×2/3, 3rd ×1/3, unknown ×1 — mirrors the 3/2/1 meet scoring.
+- Match context: a match is a league lineup (`seed` 1/2/3) or an invitational
+  tier (`tier`: pals = level 1, ccs = level 2, norcal = level 3), never both.
+  Tiers are stored for review; they don't change weights yet (invitational
+  games count at full weight).
 - Processing order: all matches sorted by date (stable, file order breaks ties).
 - Singles events: standard Elo — expected score from rating difference, symmetric update.
 - Doubles events: opposing team's expected score is computed from the two
@@ -119,6 +126,9 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 | `GET /players/{id}` | Player page: per-category Elo cards, composite, rating history chart, W-L record, match list |
 | `GET /compare?a={id}&b={id}` | Side-by-side: rating history overlay, current gap, head-to-head if any |
 | `POST /ingest` (or CLI `python -m app.ingest path.csv`) | Upload/ingest CSV, recompute, report validation errors |
+| `GET /meets` | League meet results + web form to record a meet |
+| `GET /meets/{id}` | Meet detail: header + full match-up card for that date/school pair |
+| `GET /movers` | Biggest rating gainers/decliners over a date range, per event |
 | Phase 2: `GET /schools` | School aggregates: avg composite Elo, school rank, player counts |
 
 ## Project layout

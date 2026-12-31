@@ -273,3 +273,64 @@ def test_manual_match_bad_score(client):
     assert r.status_code == 200
     assert "Match not saved" in r.text
     assert "won by 2" in r.text
+
+def test_manual_form_context_tier(client):
+    r = client.post("/ingest/match", data={
+        "date": "2026-06-01", "category": "boys_singles",
+        "team1_player1": "Ctx One", "team1_player2": "", "team1_school": "S",
+        "team2_player1": "Ctx Two", "team2_player2": "", "team2_school": "S",
+        "game1": "21-10", "game2": "21-10", "game3": "", "winning_team": "1",
+        "context": "pals",
+    })
+    assert r.status_code == 200
+    conn = db_module.get_connection()
+    row = conn.execute(
+        "SELECT seed, tier FROM matches WHERE date = '2026-06-01'").fetchone()
+    conn.close()
+    assert row["seed"] is None and row["tier"] == "pals"
+
+
+def test_meet_form_records_and_detail_shows_card(client):
+    # Sample data has North vs South matches on 2026-01-10.
+    r = client.post("/meets", data={
+        "date": "2026-01-10", "venue": "North",
+        "school_a": "North", "school_b": "South",
+        "score_a": "6", "score_b": "4", "winner": "North", "note": "",
+    }, follow_redirects=True)
+    assert r.status_code == 200
+    assert "Meet recorded" in r.text
+
+    conn = db_module.get_connection()
+    meet_id = conn.execute(
+        "SELECT id FROM meets WHERE date = '2026-01-10'").fetchone()["id"]
+    conn.close()
+    r = client.get(f"/meets/{meet_id}")
+    assert r.status_code == 200
+    assert "Asha Verma" in r.text  # sample girls_singles match that day
+    assert "Cal Reyes" in r.text    # sample boys_singles match that day
+    assert "1st" in r.text          # seed context pill
+    assert "6–4" in r.text          # meet score in the header
+
+
+def test_meet_form_invalid_winner(client):
+    r = client.post("/meets", data={
+        "date": "2026-01-10", "venue": "",
+        "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "Wrong School", "note": "",
+    }, follow_redirects=True)
+    assert "Meet not saved" in r.text
+    assert "not one of the two schools" in r.text
+
+
+def test_meet_detail_without_match_data(client):
+    client.post("/meets", data={
+        "date": "2030-01-01", "venue": "",
+        "school_a": "Nowhere", "school_b": "Elsewhere",
+        "score_a": "", "score_b": "", "winner": "", "note": "",
+    })
+    conn = db_module.get_connection()
+    meet_id = conn.execute(
+        "SELECT id FROM meets WHERE date = '2030-01-01'").fetchone()["id"]
+    conn.close()
+    r = client.get(f"/meets/{meet_id}")
+    assert "No individual match data" in r.text
