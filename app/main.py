@@ -19,6 +19,13 @@ from app.ratings import (
 app = FastAPI(title="Badminton Elo Rankings")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 CATEGORIES = ["boys_singles", "girls_singles", "boys_doubles", "girls_doubles", "mixed_doubles"]
+EVENT_LABELS = {
+    "boys_singles": "BS",
+    "girls_singles": "GS",
+    "boys_doubles": "BD",
+    "girls_doubles": "GD",
+    "mixed_doubles": "MX",
+}
 
 
 @app.on_event("startup")
@@ -78,7 +85,8 @@ def leaderboard(request: Request, category: str = "composite", school: str = "")
     finally:
         conn.close()
     return _render(request, "leaderboard.html", rows=rows, category=category,
-                   schools=schools, school=school, categories=CATEGORIES)
+                   schools=schools, school=school, categories=CATEGORIES,
+                   labels=EVENT_LABELS)
 
 
 @app.get("/players/search", response_class=HTMLResponse)
@@ -152,6 +160,7 @@ def player_page(request: Request, player_id: int, category: str = "singles"):
                  "ratings": [round(h["rating"], 1) for h in history]},
         matches=matches,
         categories=CATEGORIES,
+        labels=EVENT_LABELS,
     )
 
 
@@ -194,7 +203,7 @@ def compare(request: Request, a: int = 0, b: int = 0, category: str = "singles")
     return _render(
         request, "compare.html", pa=pa, pb=pb, ratings_a=ra, ratings_b=rb,
         composite_a=composite_rating(ra), composite_b=composite_rating(rb),
-        category=category, gap=gap, categories=CATEGORIES,
+        category=category, gap=gap, categories=CATEGORIES, labels=EVENT_LABELS,
         chart={"labels": dates,
                "a": [ha.get(d) for d in dates],
                "b": [hb.get(d) for d in dates]},

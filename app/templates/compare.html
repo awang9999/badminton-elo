@@ -7,7 +7,8 @@
   <div class="tabs" style="margin-bottom: 0.75rem;">
     {% for c in categories %}
       <a href="/compare?a={{ pa.id }}&b={{ pb.id }}&category={{ c }}"
-         class="{{ 'active' if category == c }}">{{ c.replace('_', ' ')|title }}</a>
+         title="{{ c.replace('_', ' ') }}"
+         class="{{ 'active' if category == c }}">{{ labels[c] }}</a>
     {% endfor %}
   </div>
   <div class="grid">

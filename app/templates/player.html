@@ -8,7 +8,7 @@
     {% for c in categories %}
       {% if c in ratings %}
       <div>
-        <div class="muted">{{ c.replace('_', ' ')|title }}</div>
+        <div class="muted" title="{{ c.replace('_', ' ') }}">{{ labels[c] }}</div>
         <div class="rating-big">{{ ratings[c]|round(1) }}</div>
         {% if c in wl %}<div class="muted">{{ wl[c][0] }}W – {{ wl[c][1] }}L</div>{% endif %}
       </div>
@@ -27,7 +27,7 @@
   <div class="tabs" style="margin-bottom: 0.75rem;">
     {% for c in categories %}
       {% if c in ratings %}
-        <a href="/players/{{ player.id }}?category={{ c }}" class="{{ 'active' if category == c }}">{{ c.replace('_', ' ')|title }}</a>
+        <a href="/players/{{ player.id }}?category={{ c }}" title="{{ c.replace('_', ' ') }}" class="{{ 'active' if category == c }}">{{ labels[c] }}</a>
       {% endif %}
     {% endfor %}
   </div>
