@@ -1,0 +1,128 @@
+"""Elo rating engine: recomputes all ratings from the matches table."""
+
+import math
+
+from app.db import get_connection
+
+START_RATING = 1500.0
+K_FACTOR = 32.0
+COMPOSITE_WEIGHTS = {
+    "singles": 0.4,
+    "doubles": 0.3,
+    "mixed_doubles": 0.3,
+}
+
+
+def expected_score(rating: float, opp_rating: float) -> float:
+    return 1.0 / (1.0 + 10 ** ((opp_rating - rating) / 400.0))
+
+
+def _parse_score(game: str) -> tuple[int, int]:
+    a, b = game.split("-")
+    return int(a), int(b)
+
+
+def match_points(match) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Total points for team1 and team2 across all games."""
+    t1 = t2 = 0
+    for game in (match["g1"], match["g2"], match["g3"]):
+        if game:
+            a, b = _parse_score(game)
+            t1 += a
+            t2 += b
+    return (t1, t2)
+
+
+def recompute_all(conn) -> dict:
+    """Recompute ratings, history, and composite from all matches. Returns summary."""
+    conn.execute("DELETE FROM ratings")
+    conn.execute("DELETE FROM rating_history")
+
+    # Current rating per (player_id, category), lazily initialized to START_RATING.
+    current: dict[tuple[int, str], float] = {}
+    history_rows: list[tuple] = []
+    played: dict[int, set[str]] = {}
+
+    matches = conn.execute("SELECT * FROM matches ORDER BY date, id").fetchall()
+
+    for match in matches:
+        category = match["category"]
+        team1 = [match["team1_p1"], match["team1_p2"]]
+        team2 = [match["team2_p1"], match["team2_p2"]]
+        team1 = [p for p in team1 if p is not None]
+        team2 = [p for p in team2 if p is not None]
+
+        for pid in team1 + team2:
+            key = (pid, category)
+            if key not in current:
+                current[key] = START_RATING
+            played.setdefault(pid, set()).add(category)
+
+        # Doubles/mixed: opponents are represented by their average rating.
+        if len(team1) == 1 and len(team2) == 1:
+            r1 = current[(team1[0], category)]
+            r2 = current[(team2[0], category)]
+            e1 = expected_score(r1, r2)
+            delta = K_FACTOR * ((1 if match["winning_team"] == 1 else 0) - e1)
+            updates = [(team1[0], delta), (team2[0], -delta)]
+        else:
+            avg2 = sum(current[(p, category)] for p in team2) / len(team2)
+            avg1 = sum(current[(p, category)] for p in team1) / len(team1)
+            e1 = expected_score(avg1, avg2)
+            score = 1.0 if match["winning_team"] == 1 else 0.0
+            delta = K_FACTOR * (score - e1)
+            updates = [(p, delta) for p in team1] + [(p, -delta) for p in team2]
+
+        for pid, d in updates:
+            current[(pid, category)] += d
+            history_rows.append((pid, category, match["id"], match["date"],
+                                 current[(pid, category)]))
+
+    conn.executemany(
+        "INSERT INTO rating_history (player_id, category, match_id, date, rating) "
+        "VALUES (?, ?, ?, ?, ?)",
+        history_rows,
+    )
+    conn.executemany(
+        "INSERT INTO ratings (player_id, category, rating) VALUES (?, ?, ?)",
+        [(pid, cat, rating) for (pid, cat), rating in current.items()],
+    )
+    conn.commit()
+    return {"matches": len(matches), "rated_pools": len(current)}
+
+
+def composite_rating(ratings: dict[str, float]) -> float | None:
+    """Weighted average over the categories present, weights renormalized."""
+    if not ratings:
+        return None
+    total_w = sum(COMPOSITE_WEIGHTS[c] for c in ratings if c in COMPOSITE_WEIGHTS)
+    if total_w == 0:
+        return None
+    return sum(r * COMPOSITE_WEIGHTS[c] for c, r in ratings.items() if c in COMPOSITE_WEIGHTS) / total_w
+
+
+def get_ratings_by_player(conn) -> dict[int, dict[str, float]]:
+    out: dict[int, dict[str, float]] = {}
+    for row in conn.execute("SELECT player_id, category, rating FROM ratings"):
+        out.setdefault(row["player_id"], {})[row["category"]] = row["rating"]
+    return out
+
+
+def get_wl_records(conn) -> dict[int, dict[str, tuple[int, int]]]:
+    """Wins-losses per player per category, computed from match rows."""
+    wl: dict[int, dict[str, tuple[int, int]]] = {}
+
+    def bump(pid: int, category: str, win: bool) -> None:
+        rec = wl.setdefault(pid, {}).setdefault(category, [0, 0])
+        rec[0 if win else 1] += 1
+
+    for match in conn.execute("SELECT * FROM matches"):
+        cat = match["category"]
+        win1 = match["winning_team"] == 1
+        for pid in (match["team1_p1"], match["team1_p2"]):
+            if pid is not None:
+                bump(pid, cat, win1)
+        for pid in (match["team2_p1"], match["team2_p2"]):
+            if pid is not None:
+                bump(pid, cat, not win1)
+    return {pid: {cat: tuple(rec) for cat, rec in cats.items()} for pid, cats in wl.items()}
