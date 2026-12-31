@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}{{ player.name }} — Badminton Elo{% endblock %}
+{% block content %}
+<h1>{{ player.name}} <span class="pill">{{ player.school }}</span></h1>
+
+<div class="card">
+  <div class="grid">
+    {% for c in categories %}
+      {% if c in ratings %}
+      <div>
+        <div class="muted">{{ c.replace('_', ' ')|title }}</div>
+        <div class="rating-big">{{ ratings[c]|round(1) }}</div>
+        {% if c in wl %}<div class="muted">{{ wl[c][0] }}W – {{ wl[c][1] }}L</div>{% endif %}
+      </div>
+      {% endif %}
+    {% endfor %}
+    {% if composite is not none %}
+    <div>
+      <div class="muted">Composite</div>
+      <div class="rating-big">{{ composite|round(1) }}</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="tabs" style="margin-bottom: 0.75rem;">
+    {% for c in categories %}
+      {% if c in ratings %}
+        <a href="/players/{{ player.id }}?category={{ c }}" class="{{ 'active' if category == c }}">{{ c.replace('_', ' ')|title }}</a>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <canvas id="historyChart" height="90"></canvas>
+</div>
+
+<div class="card">
+  <h3>Matches ({{ matches|length }})</h3>
+  <table>
+    <thead><tr><th>Date</th><th>Category</th><th>Match</th><th>Score</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for m in matches %}
+      <tr>
+        <td>{{ m.date }}</td>
+        <td class="muted">{{ m.category.replace('_', ' ') }}</td>
+        <td>{{ m.teams }}</td>
+        <td class="muted">{{ m.score }}</td>
+        <td>
+          {% if m.winner == player.name or player.name in m.winner %}
+            <span class="win">W</span>
+          {% else %}
+            <span class="loss">L</span>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+  const data = {{ history | tojson }};
+  new Chart(document.getElementById('historyChart'), {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [{
+        label: '{{ category.replace("_", " ")|title }} rating',
+        data: data.ratings,
+        borderColor: '#2f6f4e',
+        backgroundColor: 'rgba(47,111,78,0.1)',
+        fill: true,
+        tension: 0.2,
+      }]
+    },
+    options: { scales: { y: { beginAtZero: false } }, plugins: { legend: { display: false } } }
+  });
+</script>
+{% endblock %}

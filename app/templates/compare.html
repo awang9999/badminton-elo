@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ pa.name }} vs {{ pb.name }} — Badminton Elo{% endblock %}
+{% block content %}
+<h1>{{ pa.name }} vs {{ pb.name }}</h1>
+
+<div class="card">
+  <div class="tabs" style="margin-bottom: 0.75rem;">
+    {% for c in categories %}
+      <a href="/compare?a={{ pa.id }}&b={{ pb.id }}&category={{ c }}"
+         class="{{ 'active' if category == c }}">{{ c.replace('_', ' ')|title }}</a>
+    {% endfor %}
+  </div>
+  <div class="grid">
+    <div>
+      <div class="muted">{{ pa.name }} ({{ pa.school }})</div>
+      <div class="rating-big">{{ ratings_a[category]|round(1) if category in ratings_a else '—' }}</div>
+      {% if composite_a is not none %}<div class="muted">composite {{ composite_a|round(1) }}</div>{% endif %}
+    </div>
+    <div>
+      <div class="muted">{{ pb.name }} ({{ pb.school }})</div>
+      <div class="rating-big">{{ ratings_b[category]|round(1) if category in ratings_b else '—' }}</div>
+      {% if composite_b is not none %}<div class="muted">composite {{ composite_b|round(1) }}</div>{% endif %}
+    </div>
+    {% if gap is not none %}
+    <div>
+      <div class="muted">Rating gap</div>
+      <div class="rating-big">{{ gap }}</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <canvas id="compareChart" height="90"></canvas>
+</div>
+
+<div class="card">
+  <h3>Head-to-head ({{ h2h|length }})</h3>
+  {% if h2h %}
+  <table>
+    <thead><tr><th>Date</th><th>Category</th><th>Match</th><th>Score</th><th>Winner</th></tr></thead>
+    <tbody>
+    {% for m in h2h %}
+      <tr>
+        <td>{{ m.date }}</td>
+        <td class="muted">{{ m.category.replace('_', ' ') }}</td>
+        <td>{{ m.teams }}</td>
+        <td class="muted">{{ m.score }}</td>
+        <td>{{ m.winner }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">These players have not met yet.</p>
+  {% endif %}
+</div>
+
+<script>
+  const data = {{ chart | tojson }};
+  new Chart(document.getElementById('compareChart'), {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [
+        { label: '{{ pa.name }}', data: data.a, borderColor: '#2f6f4e', tension: 0.2, spanGaps: true },
+        { label: '{{ pb.name }}', data: data.b, borderColor: '#b3452f', tension: 0.2, spanGaps: true },
+      ]
+    },
+    options: { scales: { y: { beginAtZero: false } } }
+  });
+</script>
+{% endblock %}

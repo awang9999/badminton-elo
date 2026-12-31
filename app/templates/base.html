@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Badminton Elo{% endblock %}</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    :root { --accent: #2f6f4e; --bg: #f7f6f2; --card: #fff; --line: #e3e0d8; --muted: #6b675c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: #22201b; }
+    header { background: var(--card); border-bottom: 1px solid var(--line); padding: 0.75rem 1.5rem;
+             display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+    header .brand { font-weight: 700; color: var(--accent); text-decoration: none; font-size: 1.1rem; }
+    nav a { color: var(--muted); text-decoration: none; margin-right: 1rem; }
+    nav a:hover { color: var(--accent); }
+    .searchbox { position: relative; margin-left: auto; }
+    .searchbox input { padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; width: 220px; }
+    .search-results { position: absolute; right: 0; top: 110%; background: var(--card); border: 1px solid var(--line);
+                      border-radius: 6px; min-width: 260px; z-index: 10; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+    .search-results a { display: block; padding: 0.5rem 0.75rem; text-decoration: none; color: inherit; }
+    .search-results a:hover { background: var(--bg); }
+    .search-results .school { color: var(--muted); font-size: 0.85rem; }
+    main { max-width: 960px; margin: 1.5rem auto; padding: 0 1rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    .tabs a, .tabs button { display: inline-block; padding: 0.35rem 0.9rem; border: 1px solid var(--line);
+      border-radius: 999px; text-decoration: none; color: var(--muted); margin-right: 0.4rem; background: var(--card); cursor: pointer; }
+    .tabs a.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .pill { display: inline-block; background: var(--bg); border: 1px solid var(--line); border-radius: 999px;
+            padding: 0.15rem 0.6rem; font-size: 0.85rem; color: var(--muted); }
+    .rating-big { font-size: 2rem; font-weight: 700; color: var(--accent); }
+    .muted { color: var(--muted); }
+    .win { color: var(--accent); font-weight: 600; }
+    .loss { color: #b3452f; font-weight: 600; }
+    select, input[type=file] { padding: 0.4rem; border: 1px solid var(--line); border-radius: 6px; }
+    button.primary { background: var(--accent); color: #fff; border: none; padding: 0.5rem 1.1rem;
+                     border-radius: 6px; cursor: pointer; font-size: 0.95rem; }
+    .error-list { color: #b3452f; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">🏸 Badminton Elo</a>
+    <nav>
+      <a href="/">Leaderboard</a>
+      <a href="/ingest">Ingest</a>
+    </nav>
+    <div class="searchbox">
+      <input type="text" placeholder="Search players…"
+             hx-get="/players/search" hx-trigger="keyup changed delay:250ms"
+             hx-target="#search-results" name="q">
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

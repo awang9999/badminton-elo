@@ -1,0 +1,15 @@
+{% if report.ok %}
+  <div class="card" style="border-color: var(--accent);">
+    <strong class="win">Ingested {{ report.rows_ingested }} of {{ report.rows_read }} rows</strong>
+    from {{ report.source_file }}. Created {{ report.players_created }} new player(s).
+    Ratings recomputed.
+  </div>
+{% else %}
+  <div class="card">
+    <strong>{{ report.rows_ingested }} of {{ report.rows_read }} rows ingested.</strong>
+    {{ report.errors|length }} validation error(s):
+    <ul class="error-list">
+      {% for e in report.errors %}<li>{{ e }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}

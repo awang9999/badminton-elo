@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Ingest CSV — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Ingest CSV</h1>
+<div class="card">
+  <p class="muted">Upload a match CSV. Expected columns:</p>
+  <code class="muted" style="font-size: 0.8rem;">date, category, team1_player1, team1_player2, team1_school,
+  team2_player1, team2_player2, team2_school, game1, game2, game3, winning_team</code>
+  <form method="post" action="/ingest" enctype="multipart/form-data"
+        hx-post="/ingest" hx-target="#ingest-result" hx-encoding="multipart/form-data"
+        style="margin-top: 1rem; display: flex; gap: 0.75rem; align-items: center;">
+    <input type="file" name="file" accept=".csv" required>
+    <button class="primary" type="submit">Upload</button>
+  </form>
+  <div id="ingest-result" style="margin-top: 1rem;"></div>
+</div>
+{% endblock %}

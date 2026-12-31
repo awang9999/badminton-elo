@@ -1,0 +1,90 @@
+import pytest
+from fastapi.testclient import TestClient
+
+import app.db as db_module
+from app.main import app
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(db_module, "DB_PATH", tmp_path / "test.db")
+    with TestClient(app) as c:
+        yield c
+
+
+def test_healthz(client):
+    assert client.get("/healthz").json() == {"status": "ok"}
+
+
+def test_leaderboard_renders(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Asha Verma" in r.text
+    assert "Leaderboard" in r.text
+
+
+def test_leaderboard_category_and_school_filter(client):
+    r = client.get("/?category=singles&school=North")
+    assert r.status_code == 200
+    assert "Asha Verma" in r.text
+    # Bea is South school; filtered out
+    assert "Bea Okafor" not in r.text
+
+
+def test_search(client):
+    r = client.get("/players/search?q=asha")
+    assert r.status_code == 200
+    assert "Asha Verma" in r.text
+    r = client.get("/players/search?q=zzz")
+    assert "No matches" in r.text
+
+
+def test_player_page(client):
+    conn = db_module.get_connection()
+    row = conn.execute("SELECT id FROM players WHERE name_key = 'asha verma'").fetchone()
+    conn.close()
+    r = client.get(f"/players/{row['id']}")
+    assert r.status_code == 200
+    assert "Asha Verma" in r.text
+    assert "historyChart" in r.text
+
+
+def test_player_not_found(client):
+    r = client.get("/players/9999")
+    assert r.status_code == 200  # renders error template
+    assert "Player not found" in r.text
+
+
+def test_compare(client):
+    conn = db_module.get_connection()
+    ids = {r["name_key"]: r["id"] for r in conn.execute("SELECT id, name_key FROM players")}
+    conn.close()
+    r = client.get(f"/compare?a={ids['asha verma']}&b={ids['bea okafor']}")
+    assert r.status_code == 200
+    assert "Asha Verma" in r.text
+    assert "compareChart" in r.text
+
+
+def test_ingest_upload_valid(client, tmp_path):
+    csv_content = (
+        "date,category,team1_player1,team1_player2,team1_school,"
+        "team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team\n"
+        "2026-02-01,singles,Zed Adams,,West,Yan Chen,,East,21-15,21-18,,1\n"
+    )
+    r = client.post("/ingest", files={"file": ("new.csv", csv_content, "text/csv")})
+    assert r.status_code == 200
+    assert "Ingested 1 of 1 rows" in r.text
+    # new player shows on leaderboard
+    r = client.get("/?category=singles")
+    assert "Zed Adams" in r.text
+
+
+def test_ingest_upload_invalid(client):
+    csv_content = (
+        "date,category,team1_player1,team1_player2,team1_school,"
+        "team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team\n"
+        "not-a-date,singles,A,,S,B,,S,21-10,21-10,,1\n"
+    )
+    r = client.post("/ingest", files={"file": ("bad.csv", csv_content, "text/csv")})
+    assert r.status_code == 200
+    assert "validation error" in r.text

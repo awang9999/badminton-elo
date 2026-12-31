@@ -1,20 +1,230 @@
-"""FastAPI application entry point."""
+"""FastAPI application: routes and templates."""
 
-from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from pathlib import Path
+
+from fastapi import FastAPI, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
 
 from app.db import get_connection, init_db
+from app.ingest import ingest_csv
+from app.ratings import (
+    COMPOSITE_WEIGHTS,
+    composite_rating,
+    get_ratings_by_player,
+    get_wl_records,
+    recompute_all,
+)
 
 app = FastAPI(title="Badminton Elo Rankings")
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+CATEGORIES = ["singles", "doubles", "mixed_doubles"]
 
 
 @app.on_event("startup")
 def startup() -> None:
     conn = get_connection()
     init_db(conn)
+    n = conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
+    if n == 0:
+        sample = Path(__file__).parent.parent / "data" / "sample.csv"
+        if sample.exists():
+            ingest_csv(conn, sample)
+    recompute_all(conn)
     conn.close()
 
 
+def _render(request: Request, template: str, **ctx):
+    ctx["request"] = request
+    return templates.TemplateResponse(request, template, ctx)
+
+
+def _leaderboard_rows(conn, category: str, school: str | None) -> list[dict]:
+    players = conn.execute("SELECT id, name, school FROM players").fetchall()
+    ratings = get_ratings_by_player(conn)
+    wl = get_wl_records(conn)
+    rows = []
+    for p in players:
+        if school and p["school"].casefold() != school.casefold():
+            continue
+        cats = ratings.get(p["id"], {})
+        if category == "composite":
+            rating = composite_rating(cats)
+            if rating is None:
+                continue
+        else:
+            rating = cats.get(category)
+            if rating is None:
+                continue
+        record = wl.get(p["id"], {}).get(category) if category != "composite" else None
+        rows.append({
+            "id": p["id"], "name": p["name"], "school": p["school"],
+            "rating": round(rating, 1), "wl": record,
+        })
+    rows.sort(key=lambda r: -r["rating"])
+    for i, r in enumerate(rows, 1):
+        r["rank"] = i
+    return rows
+
+
+@app.get("/", response_class=HTMLResponse)
+def leaderboard(request: Request, category: str = "composite", school: str = ""):
+    if category not in CATEGORIES + ["composite"]:
+        category = "composite"
+    conn = get_connection()
+    try:
+        schools = sorted({r["school"] for r in conn.execute("SELECT DISTINCT school FROM players")})
+        rows = _leaderboard_rows(conn, category, school or None)
+    finally:
+        conn.close()
+    return _render(request, "leaderboard.html", rows=rows, category=category,
+                   schools=schools, school=school, categories=CATEGORIES)
+
+
+@app.get("/players/search", response_class=HTMLResponse)
+def search_players(request: Request, q: str = ""):
+    conn = get_connection()
+    try:
+        if len(q.strip()) < 1:
+            return HTMLResponse("")
+        rows = conn.execute(
+            """SELECT id, name, school FROM players
+               WHERE name LIKE ? ORDER BY name LIMIT 10""",
+            (f"%{q.strip()}%",),
+        ).fetchall()
+    finally:
+        conn.close()
+    return _render(request, "partials/search_results.html", rows=rows)
+
+
+def _match_display(conn, match) -> dict:
+    def names(p1, p2):
+        out = []
+        for pid in (p1, p2):
+            if pid is None:
+                continue
+            row = conn.execute("SELECT name FROM players WHERE id = ?", (pid,)).fetchone()
+            out.append(row["name"] if row else "?")
+        return " / ".join(out)
+
+    games = [g for g in (match["g1"], match["g2"], match["g3"]) if g]
+    t1 = names(match["team1_p1"], match["team1_p2"])
+    t2 = names(match["team2_p1"], match["team2_p2"])
+    winner = t1 if match["winning_team"] == 1 else t2
+    loser = t2 if match["winning_team"] == 1 else t1
+    return {
+        "date": match["date"], "category": match["category"],
+        "teams": f"{t1} vs {t2}", "score": ", ".join(games),
+        "winner": winner, "loser": loser,
+    }
+
+
+@app.get("/players/{player_id}", response_class=HTMLResponse)
+def player_page(request: Request, player_id: int, category: str = "singles"):
+    conn = get_connection()
+    try:
+        player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
+        if not player:
+            return _render(request, "error.html", message="Player not found", code=404)
+        ratings = get_ratings_by_player(conn).get(player_id, {})
+        comp = composite_rating(ratings)
+        wl = get_wl_records(conn).get(player_id, {})
+        if category not in CATEGORIES or category not in ratings:
+            category = next((c for c in CATEGORIES if c in ratings), "singles")
+        history = conn.execute(
+            """SELECT date, rating FROM rating_history
+               WHERE player_id = ? AND category = ? ORDER BY date, match_id""",
+            (player_id, category),
+        ).fetchall()
+        matches = conn.execute(
+            """SELECT * FROM matches
+               WHERE team1_p1 = ? OR team1_p2 = ? OR team2_p1 = ? OR team2_p2 = ?
+               ORDER BY date DESC, id DESC""",
+            (player_id,) * 4,
+        ).fetchall()
+        matches = [_match_display(conn, m) for m in matches]
+    finally:
+        conn.close()
+    return _render(
+        request, "player.html", player=player, ratings=ratings, composite=comp,
+        wl=wl, category=category,
+        history={"labels": [h["date"] for h in history],
+                 "ratings": [round(h["rating"], 1) for h in history]},
+        matches=matches,
+        categories=CATEGORIES,
+    )
+
+
+@app.get("/compare", response_class=HTMLResponse)
+def compare(request: Request, a: int = 0, b: int = 0, category: str = "singles"):
+    conn = get_connection()
+    try:
+        pa = conn.execute("SELECT * FROM players WHERE id = ?", (a,)).fetchone()
+        pb = conn.execute("SELECT * FROM players WHERE id = ?", (b,)).fetchone()
+        if not pa or not pb:
+            return _render(request, "error.html", message="Player not found", code=404)
+        ratings = get_ratings_by_player(conn)
+        ra, rb = ratings.get(a, {}), ratings.get(b, {})
+        if category not in CATEGORIES or (category not in ra and category not in rb):
+            category = next((c for c in CATEGORIES if c in ra or c in rb), "singles")
+
+        def hist(pid):
+            rows = conn.execute(
+                """SELECT date, rating FROM rating_history
+                   WHERE player_id = ? AND category = ? ORDER BY date, match_id""",
+                (pid, category),
+            ).fetchall()
+            return {r["date"]: round(r["rating"], 1) for r in rows}
+
+        ha, hb = hist(a), hist(b)
+        dates = sorted(set(ha) | set(hb))
+
+        # Head-to-head: matches where both players appeared (any teams).
+        h2h = []
+        for m in conn.execute("SELECT * FROM matches ORDER BY date, id"):
+            ids = {m["team1_p1"], m["team1_p2"], m["team2_p1"], m["team2_p2"]} - {None}
+            if a in ids and b in ids:
+                h2h.append(_match_display(conn, m))
+    finally:
+        conn.close()
+
+    gap = None
+    if category in ra and category in rb:
+        gap = round(ra[category] - rb[category], 1)
+    return _render(
+        request, "compare.html", pa=pa, pb=pb, ratings_a=ra, ratings_b=rb,
+        composite_a=composite_rating(ra), composite_b=composite_rating(rb),
+        category=category, gap=gap, categories=CATEGORIES,
+        chart={"labels": dates,
+               "a": [ha.get(d) for d in dates],
+               "b": [hb.get(d) for d in dates]},
+        h2h=h2h,
+    )
+
+
+@app.get("/ingest", response_class=HTMLResponse)
+def ingest_page(request: Request, uploaded: str = ""):
+    return _render(request, "ingest.html", uploaded=uploaded)
+
+
+@app.post("/ingest", response_class=HTMLResponse)
+async def ingest_upload(request: Request, file: UploadFile):
+    content = await file.read()
+    tmp = Path("data") / "uploads" / (file.filename or "upload.csv")
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_bytes(content)
+
+    conn = get_connection()
+    try:
+        init_db(conn)
+        report = ingest_csv(conn, tmp)
+        if report.ok:
+            recompute_all(conn)
+    finally:
+        conn.close()
+    return _render(request, "partials/ingest_result.html", report=report)
+
+
 @app.get("/healthz")
-def healthz() -> JSONResponse:
-    return JSONResponse({"status": "ok"})
+def healthz():
+    return {"status": "ok"}

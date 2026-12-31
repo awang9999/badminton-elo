@@ -1,0 +1,7 @@
+{% for r in rows %}
+  <a href="/players/{{ r.id }}">
+    {{ r.name }} <span class="school">{{ r.school }}</span>
+  </a>
+{% else %}
+  <div style="padding: 0.5rem 0.75rem;" class="muted">No matches found</div>
+{% endfor %}

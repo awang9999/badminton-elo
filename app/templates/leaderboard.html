@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Leaderboard — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Leaderboard</h1>
+
+<div class="tabs" style="margin-bottom: 1rem;">
+  {% for c in categories %}
+    <a href="/?category={{ c }}{% if school %}&school={{ school }}{% endif %}"
+       class="{{ 'active' if category == c }}">{{ c.replace('_', ' ')|title }}</a>
+  {% endfor %}
+  <a href="/?category=composite{% if school %}&school={{ school }}{% endif %}"
+     class="{{ 'active' if category == 'composite' }}">Composite</a>
+</div>
+
+<div class="card">
+  <form method="get" action="/" style="display:flex; gap:0.5rem; align-items:center;">
+    <input type="hidden" name="category" value="{{ category }}">
+    <label class="muted">School:</label>
+    <select name="school" onchange="this.form.submit()">
+      <option value="">All schools</option>
+      {% for s in schools %}
+        <option value="{{ s }}" {{ 'selected' if s == school }}>{{ s }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+<div class="card">
+  {% if rows %}
+  <table>
+    <thead><tr><th>#</th><th>Player</th><th>School</th><th>Rating</th><th>W–L</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.rank }}</td>
+        <td><a href="/players/{{ r.id }}">{{ r.name }}</a></td>
+        <td class="muted">{{ r.school }}</td>
+        <td><strong>{{ r.rating }}</strong></td>
+        <td>{% if r.wl %}{{ r.wl[0] }}–{{ r.wl[1] }}{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No rated players for this selection. <a href="/ingest">Ingest a CSV</a> to get started.</p>
+  {% endif %}
+</div>
+{% endblock %}
