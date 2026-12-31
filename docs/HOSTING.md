@@ -89,6 +89,10 @@ sqlite3 /var/tmp/restore.db ".backup /opt/elo/data/elo.db" && systemctl restart 
 - **Production CA pin**: after the pre-forward ACME challenges failed, Caddy fell back to Let's
   Encrypt's *staging* CA (browser-untrusted certs). The Caddyfile now pins `acme_ca` to the
   production directory explicitly.
+- **AT&T NAT device picker**: shows vendor names only — every Proxmox virtual NIC reads
+  "Proxmox Server Solutions GmbH", and the picker doesn't show IP/MAC. The Connected Devices page
+  does show MAC/IP, and both lists share an order, so match the elo CT's position there (it was the
+  2nd Proxmox entry; confirmed working 2026-12-31).
 - **Old `rproxy` CT 101** (Alpine 3.16, EOL since 2024) was left stopped on thinkcentre — no longer
   used; candidate for deletion.
 
