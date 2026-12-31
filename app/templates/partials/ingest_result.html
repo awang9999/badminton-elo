@@ -1,13 +1,23 @@
 {% if report.ok %}
   <div class="card" style="border-color: var(--accent);">
-    <strong class="win">Ingested {{ report.rows_ingested }} of {{ report.rows_read }} rows</strong>
-    from {{ report.source_file }}. Created {{ report.players_created }} new player(s).
-    Ratings recomputed.
+    {% if report.source_file == "manual form" %}
+      <strong class="win">Match saved.</strong>
+      {% if report.players_created %}Created {{ report.players_created }} new player(s). {% endif %}
+      Ratings recomputed. <a href="/">View leaderboard</a>
+    {% else %}
+      <strong class="win">Ingested {{ report.rows_ingested }} of {{ report.rows_read }} rows</strong>
+      from {{ report.source_file }}. Created {{ report.players_created }} new player(s).
+      Ratings recomputed. <a href="/">View leaderboard</a>
+    {% endif %}
   </div>
 {% else %}
   <div class="card">
-    <strong>{{ report.rows_ingested }} of {{ report.rows_read }} rows ingested.</strong>
-    {{ report.errors|length }} validation error(s):
+    {% if report.source_file == "manual form" %}
+      <strong>Match not saved.</strong> Please fix:
+    {% else %}
+      <strong>{{ report.rows_ingested }} of {{ report.rows_read }} rows ingested.</strong>
+      {{ report.errors|length }} validation error(s):
+    {% endif %}
     <ul class="error-list">
       {% for e in report.errors %}<li>{{ e }}</li>{% endfor %}
     </ul>

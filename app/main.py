@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app.db import get_connection, init_db
-from app.ingest import ingest_csv
+from app.ingest import ingest_csv, ingest_row
 from app.ratings import (
     COMPOSITE_WEIGHTS,
     composite_rating,
@@ -219,6 +219,42 @@ async def ingest_upload(request: Request, file: UploadFile):
         init_db(conn)
         report = ingest_csv(conn, tmp)
         if report.ok:
+            recompute_all(conn)
+    finally:
+        conn.close()
+    return _render(request, "partials/ingest_result.html", report=report)
+
+
+@app.post("/ingest/match", response_class=HTMLResponse)
+async def ingest_match(
+    request: Request,
+    date: str = Form(...),
+    category: str = Form(...),
+    team1_player1: str = Form(...),
+    team1_player2: str = Form(""),
+    team1_school: str = Form(""),
+    team2_player1: str = Form(...),
+    team2_player2: str = Form(""),
+    team2_school: str = Form(""),
+    game1: str = Form(...),
+    game2: str = Form(...),
+    game3: str = Form(""),
+    winning_team: str = Form(...),
+):
+    row = {
+        "date": date, "category": category,
+        "team1_player1": team1_player1, "team1_player2": team1_player2,
+        "team1_school": team1_school,
+        "team2_player1": team2_player1, "team2_player2": team2_player2,
+        "team2_school": team2_school,
+        "game1": game1, "game2": game2, "game3": game3,
+        "winning_team": winning_team,
+    }
+    conn = get_connection()
+    try:
+        init_db(conn)
+        report, inserted = ingest_row(conn, row, "manual form", label="match")
+        if inserted:
             recompute_all(conn)
     finally:
         conn.close()

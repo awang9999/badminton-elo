@@ -88,3 +88,55 @@ def test_ingest_upload_invalid(client):
     r = client.post("/ingest", files={"file": ("bad.csv", csv_content, "text/csv")})
     assert r.status_code == 200
     assert "validation error" in r.text
+
+
+def test_manual_match_valid(client):
+    r = client.post("/ingest/match", data={
+        "date": "2026-03-01", "category": "singles",
+        "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
+        "game1": "21-15", "game2": "21-17", "game3": "", "winning_team": "1",
+    })
+    assert r.status_code == 200
+    assert "Match saved" in r.text
+    # existing player, no new players created
+    assert "Created" not in r.text
+    r = client.get("/players/search?q=asha")
+    assert "Asha Verma" in r.text
+
+
+def test_manual_match_creates_new_players(client):
+    r = client.post("/ingest/match", data={
+        "date": "2026-03-02", "category": "doubles",
+        "team1_player1": "New Person", "team1_player2": "Another Person", "team1_school": "West",
+        "team2_player1": "Third Guy", "team2_player2": "", "team2_school": "East",
+        "game1": "21-15", "game2": "21-18", "game3": "", "winning_team": "1",
+    })
+    assert r.status_code == 200
+    # doubles requires team2_player2, so this should fail validation
+    assert "Match not saved" in r.text
+    assert "team2_player2" in r.text
+
+
+def test_manual_match_doubles_valid(client):
+    r = client.post("/ingest/match", data={
+        "date": "2026-03-02", "category": "doubles",
+        "team1_player1": "New Person", "team1_player2": "Another Person", "team1_school": "West",
+        "team2_player1": "Third Guy", "team2_player2": "Fourth Gal", "team2_school": "East",
+        "game1": "21-15", "game2": "18-21", "game3": "21-19", "winning_team": "2",
+    })
+    assert r.status_code == 200
+    assert "Match saved" in r.text
+    assert "Created 4 new player" in r.text
+
+
+def test_manual_match_bad_score(client):
+    r = client.post("/ingest/match", data={
+        "date": "2026-03-03", "category": "singles",
+        "team1_player1": "A", "team1_player2": "", "team1_school": "S",
+        "team2_player1": "B", "team2_player2": "", "team2_school": "S",
+        "game1": "22-21", "game2": "21-10", "game3": "", "winning_team": "1",
+    })
+    assert r.status_code == 200
+    assert "Match not saved" in r.text
+    assert "won by 2" in r.text

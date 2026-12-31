@@ -136,6 +136,58 @@ def _get_or_create_player(conn, name: str, school: str) -> tuple[int, bool]:
     return cur.lastrowid, True
 
 
+def ingest_row(conn, row: dict[str, str], source_file: str,
+               label: str = "row") -> tuple[IngestReport, bool]:
+    """Validate and insert a single match row (CSV dict or form data).
+
+    Returns (report, inserted). The report carries any validation errors.
+    """
+    report = IngestReport(source_file=source_file)
+    report.rows_read = 1
+
+    row_errors = _validate_row(row, 1)
+    if row_errors:
+        report.errors = [e.replace("row 1:", f"{label}:") for e in row_errors]
+        return report, False
+
+    category = row["category"].strip()
+    t1_school = row.get("team1_school", "").strip()
+    t2_school = row.get("team2_school", "").strip()
+
+    created = []
+
+    def slot(name: str, school: str) -> int | None:
+        name = name.strip()
+        if not name:
+            return None
+        pid, was_created = _get_or_create_player(conn, name, school)
+        created.append(was_created)
+        return pid
+
+    p1 = slot(row["team1_player1"], t1_school)
+    p2 = slot(row["team1_player2"], t1_school)
+    p3 = slot(row["team2_player1"], t2_school)
+    p4 = slot(row["team2_player2"], t2_school)
+    report.players_created = sum(created)
+
+    g3 = row.get("game3", "").strip() or None
+    conn.execute(
+        """INSERT INTO matches
+           (date, category, team1_p1, team1_p2, team2_p1, team2_p2,
+            g1, g2, g3, winning_team, source_file)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            row["date"].strip(), category,
+            p1, p2 or None, p3, p4 or None,
+            row["game1"].strip(), row["game2"].strip(), g3,
+            int(row["winning_team"]), source_file,
+        ),
+    )
+    conn.commit()
+    report.rows_ingested = 1
+    return report, True
+
+
 def ingest_csv(conn, path: Path | str, replace_source: bool = True) -> IngestReport:
     """Parse and ingest a match CSV. Replaces any prior matches from the same file."""
     path = Path(path)
@@ -154,47 +206,12 @@ def ingest_csv(conn, path: Path | str, replace_source: bool = True) -> IngestRep
 
         for line_no, row in enumerate(reader, start=2):
             report.rows_read += 1
-            row_errors = _validate_row(row, line_no)
-            if row_errors:
-                report.errors.extend(row_errors)
-                continue
+            row_report, inserted = ingest_row(conn, row, str(path), label=f"row {line_no}")
+            report.errors.extend(row_report.errors)
+            report.players_created += row_report.players_created
+            if inserted:
+                report.rows_ingested += 1
 
-            category = row["category"].strip()
-            t1_school = row.get("team1_school", "").strip()
-            t2_school = row.get("team2_school", "").strip()
-
-            created = []
-
-            def slot(name: str, school: str) -> int | None:
-                name = name.strip()
-                if not name:
-                    return None
-                pid, was_created = _get_or_create_player(conn, name, school)
-                created.append(was_created)
-                return pid
-
-            p1 = slot(row["team1_player1"], t1_school)
-            p2 = slot(row["team1_player2"], t1_school)
-            p3 = slot(row["team2_player1"], t2_school)
-            p4 = slot(row["team2_player2"], t2_school)
-            report.players_created += sum(created)
-
-            g3 = row.get("game3", "").strip() or None
-            conn.execute(
-                """INSERT INTO matches
-                   (date, category, team1_p1, team1_p2, team2_p1, team2_p2,
-                    g1, g2, g3, winning_team, source_file)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    row["date"].strip(), category,
-                    p1, p2 or None, p3, p4 or None,
-                    row["game1"].strip(), row["game2"].strip(), g3,
-                    int(row["winning_team"]), str(path),
-                ),
-            )
-            report.rows_ingested += 1
-
-    conn.commit()
     return report
 
 

@@ -1,17 +1,81 @@
 {% extends "base.html" %}
-{% block title %}Ingest CSV — Badminton Elo{% endblock %}
+{% block title %}Ingest — Badminton Elo{% endblock %}
 {% block content %}
-<h1>Ingest CSV</h1>
+<h1>Add Match Data</h1>
+
 <div class="card">
-  <p class="muted">Upload a match CSV. Expected columns:</p>
+  <h3 style="margin-top:0;">Manual entry</h3>
+  <form id="matchForm" hx-post="/ingest/match" hx-target="#ingest-result">
+    <div class="grid" style="margin-bottom: 0.75rem;">
+      <label>Date<br><input type="date" name="date" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>Category<br>
+        <select name="category" id="categorySelect" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+          <option value="singles">Singles</option>
+          <option value="doubles">Doubles</option>
+          <option value="mixed_doubles">Mixed doubles</option>
+        </select>
+      </label>
+    </div>
+
+    <fieldset style="border:1px solid var(--line); border-radius:6px; margin-bottom:0.75rem;">
+      <legend style="padding:0 0.4rem;" class="muted">Team 1</legend>
+      <div class="grid">
+        <label>Player 1<br><input type="text" name="team1_player1" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label class="second-player" hidden>Player 2<br><input type="text" name="team1_player2" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label>School<br><input type="text" name="team1_school" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      </div>
+    </fieldset>
+
+    <fieldset style="border:1px solid var(--line); border-radius:6px; margin-bottom:0.75rem;">
+      <legend style="padding:0 0.4rem;" class="muted">Team 2</legend>
+      <div class="grid">
+        <label>Player 1<br><input type="text" name="team2_player1" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label class="second-player" hidden>Player 2<br><input type="text" name="team2_player2" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label>School<br><input type="text" name="team2_school" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      </div>
+    </fieldset>
+
+    <div class="grid" style="margin-bottom: 0.75rem;">
+      <label>Game 1 (e.g. 21-18)<br><input type="text" name="game1" placeholder="21-18" pattern="\d{1,2}-\d{1,2}" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>Game 2<br><input type="text" name="game2" placeholder="21-19" pattern="\d{1,2}-\d{1,2}" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>Game 3 (optional)<br><input type="text" name="game3" placeholder="21-15" pattern="\d{1,2}-\d{1,2}" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+      <label>Winning team<br>
+        <select name="winning_team" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+          <option value="1">Team 1</option>
+          <option value="2">Team 2</option>
+        </select>
+      </label>
+    </div>
+
+    <button class="primary" type="submit">Save match</button>
+  </form>
+  <div id="ingest-result" style="margin-top: 1rem;"></div>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Or upload a CSV</h3>
+  <p class="muted">Expected columns:</p>
   <code class="muted" style="font-size: 0.8rem;">date, category, team1_player1, team1_player2, team1_school,
   team2_player1, team2_player2, team2_school, game1, game2, game3, winning_team</code>
   <form method="post" action="/ingest" enctype="multipart/form-data"
-        hx-post="/ingest" hx-target="#ingest-result" hx-encoding="multipart/form-data"
+        hx-post="/ingest" hx-target="#csv-result" hx-encoding="multipart/form-data"
         style="margin-top: 1rem; display: flex; gap: 0.75rem; align-items: center;">
     <input type="file" name="file" accept=".csv" required>
     <button class="primary" type="submit">Upload</button>
   </form>
-  <div id="ingest-result" style="margin-top: 1rem;"></div>
+  <div id="csv-result" style="margin-top: 1rem;"></div>
 </div>
+
+<script>
+  const categorySelect = document.getElementById('categorySelect');
+  function updatePlayerFields() {
+    const doubles = categorySelect.value !== 'singles';
+    document.querySelectorAll('.second-player').forEach(el => {
+      el.hidden = !doubles;
+      el.querySelector('input').required = doubles;
+    });
+  }
+  categorySelect.addEventListener('change', updatePlayerFields);
+  updatePlayerFields();
+</script>
 {% endblock %}
