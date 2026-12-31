@@ -38,7 +38,15 @@ Auth is active only because these env vars exist; remove them and restart `elo.s
 
 ## Common operations
 
-Inside the CT: `pct enter 105` from thinkcentre, or `ssh root@192.168.1.195`.
+Inside the CT: `pct enter 105` from thinkcentre, or `ssh root@192.168.1.195` (LAN-only; port 22
+is not forwarded). The desktop's key is installed in the CT's `authorized_keys`.
+
+### LAN preview (before/without the public forward)
+
+The app binds 127.0.0.1 inside the CT and Caddy only serves TLS for the hostname, so browsing
+the CT's IP directly fails by design. From a LAN machine, tunnel to the app:
+
+    ssh -L 8080:127.0.0.1:8000 root@192.168.1.195   # then open http://localhost:8080
 
 ```bash
 systemctl status elo caddy elo-ddns.timer elo-backup.timer
@@ -78,6 +86,9 @@ sqlite3 /var/tmp/restore.db ".backup /opt/elo/data/elo.db" && systemctl restart 
 - **Stale root-owned log file**: a root:root `access.log` in `/var/log/caddy` (left by an early run)
   made Caddy fail to start with "permission denied"; deleting it let Caddy recreate the file as its
   own user.
+- **Production CA pin**: after the pre-forward ACME challenges failed, Caddy fell back to Let's
+  Encrypt's *staging* CA (browser-untrusted certs). The Caddyfile now pins `acme_ca` to the
+  production directory explicitly.
 - **Old `rproxy` CT 101** (Alpine 3.16, EOL since 2024) was left stopped on thinkcentre — no longer
   used; candidate for deletion.
 
