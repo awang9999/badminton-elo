@@ -65,6 +65,18 @@
   <p class="muted">Expected columns:</p>
   <code class="muted" style="font-size: 0.8rem;">date, category, team1_player1, team1_player2, team1_school,
   team2_player1, team2_player2, team2_school, game1, game2, game3, winning_team</code>
+  <p class="muted" style="margin-bottom: 0.25rem;">Format notes:</p>
+  <ul class="muted" style="margin-top: 0; font-size: 0.9rem;">
+    <li><strong>date</strong>: ISO format <code>YYYY-MM-DD</code>, e.g. <code>2026-01-15</code></li>
+    <li><strong>category</strong>: one of <code>boys_singles</code>, <code>girls_singles</code>, <code>boys_doubles</code>, <code>girls_doubles</code>, <code>mixed_doubles</code></li>
+    <li><strong>game scores</strong>: <code>winner-loser</code> per game, e.g. <code>21-18</code>; leave <code>game3</code> empty for 2–0 wins</li>
+    <li><strong>winning_team</strong>: <code>1</code> or <code>2</code></li>
+    <li>singles events: leave the <code>team*_player2</code> columns empty; doubles events: fill both</li>
+  </ul>
+  <p class="muted" style="margin-bottom: 0.25rem;">Example valid rows:</p>
+  <pre style="background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.78rem; overflow-x: auto;">date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team
+2026-01-15,girls_singles,Asha Verma,,North,Bea Okafor,,South,21-18,21-19,,1
+2026-01-15,boys_doubles,Cal Reyes,Dee Lin,North,Eli Novak,Fin Iyer,South,21-15,18-21,21-17,2</pre>
   <form method="post" action="/ingest" enctype="multipart/form-data"
         hx-post="/ingest" hx-target="#csv-result" hx-encoding="multipart/form-data"
         style="margin-top: 1rem; display: flex; gap: 0.75rem; align-items: center;">
