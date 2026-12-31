@@ -124,7 +124,8 @@ def _match_display(conn, match) -> dict:
     loser = t2 if match["winning_team"] == 1 else t1
     return {
         "date": match["date"], "category": match["category"],
-        "teams": f"{t1} vs {t2}", "score": ", ".join(games),
+        "teams": f"{t1} vs {t2}",
+        "score": ", ".join(games) if games else "not reported",
         "winner": winner, "loser": loser,
     }
 

@@ -76,20 +76,22 @@ def _validate_row(row: dict[str, str], line_no: int) -> list[str]:
     if category not in VALID_CATEGORIES:
         errors.append(f"{prefix} invalid category '{category}'")
 
-    for col in ("game1", "game2"):
-        raw = row.get(col, "").strip()
-        if not raw:
-            errors.append(f"{prefix} missing {col}")
-        else:
-            err = _validate_score(raw)
-            if err:
-                errors.append(f"{prefix} {col}: {err}")
-
+    g1 = row.get("game1", "").strip()
+    g2 = row.get("game2", "").strip()
     g3 = row.get("game3", "").strip()
-    if g3:
-        err = _validate_score(g3)
-        if err:
-            errors.append(f"{prefix} game3: {err}")
+    if not g1 and not g2:
+        pass  # result-only match: scores were not reported
+    elif not g1 or not g2:
+        errors.append(
+            f"{prefix} incomplete scores: provide both game1 and game2, "
+            f"or leave all game fields empty for a result-only match"
+        )
+    else:
+        for col, raw in (("game1", g1), ("game2", g2), ("game3", g3)):
+            if raw:
+                err = _validate_score(raw)
+                if err:
+                    errors.append(f"{prefix} {col}: {err}")
 
     try:
         winning_team = int(row.get("winning_team", "").strip())
@@ -175,6 +177,8 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
     p4 = slot(row["team2_player2"], t2_school)
     report.players_created = sum(created)
 
+    g1 = row.get("game1", "").strip() or None
+    g2 = row.get("game2", "").strip() or None
     g3 = row.get("game3", "").strip() or None
     conn.execute(
         """INSERT INTO matches
@@ -184,7 +188,7 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
         (
             row["date"].strip(), category,
             p1, p2 or None, p3, p4 or None,
-            row["game1"].strip(), row["game2"].strip(), g3,
+            g1, g2, g3,
             int(row["winning_team"]), source_file,
         ),
     )

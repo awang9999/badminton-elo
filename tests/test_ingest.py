@@ -76,6 +76,29 @@ def test_invalid_rows_reported_and_good_rows_ingested(tmp_path, conn):
     assert len(rep.errors) == 5
 
 
+def test_result_only_match(tmp_path, conn):
+    # Scores not reported: a match with all game fields empty is allowed.
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "", "", "", "1"],
+    ])
+    rep = ingest_csv(conn, p)
+    assert rep.ok, rep.errors
+    assert rep.rows_ingested == 1
+    row = conn.execute("SELECT g1, g2, g3, winning_team FROM matches").fetchone()
+    assert row["g1"] is None and row["g2"] is None and row["g3"] is None
+    assert row["winning_team"] == 1
+
+
+def test_incomplete_scores_rejected(tmp_path, conn):
+    # One game score present but not both: rejected.
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "", "", "1"],
+    ])
+    rep = ingest_csv(conn, p)
+    assert not rep.ok
+    assert any("incomplete scores" in e for e in rep.errors)
+
+
 def test_idempotent_reingest(tmp_path, conn):
     p = write_csv(tmp_path, [
         ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],

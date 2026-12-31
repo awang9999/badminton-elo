@@ -22,8 +22,8 @@ CREATE TABLE IF NOT EXISTS matches (
   team1_p2 INTEGER REFERENCES players(id),
   team2_p1 INTEGER NOT NULL REFERENCES players(id),
   team2_p2 INTEGER REFERENCES players(id),
-  g1 TEXT NOT NULL,
-  g2 TEXT NOT NULL,
+  g1 TEXT,                    -- NULL for result-only matches (scores not reported)
+  g2 TEXT,
   g3 TEXT,
   winning_team INTEGER NOT NULL CHECK (winning_team IN (1, 2)),
   source_file TEXT
