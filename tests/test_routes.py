@@ -54,6 +54,54 @@ def test_leaderboard_composite_shows_aggregated_wl(client):
     assert "4–0" not in r2.text
 
 
+def test_player_page_match_source(client):
+    # League match inside a recorded meet -> meet identity; tier match -> tier name.
+    r = client.post("/meets", data={
+        "date": "2026-07-01", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "North", "note": "",
+    }, follow_redirects=True)
+    assert "Meet recorded" in r.text
+    client.post("/ingest/match", data={
+        "date": "2026-07-01", "category": "girls_singles",
+        "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
+        "game1": "21-13", "game2": "21-14", "game3": "", "winning_team": "1",
+    })
+    client.post("/ingest/match", data={
+        "date": "2026-07-02", "category": "girls_singles",
+        "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
+        "game1": "21-13", "game2": "21-14", "game3": "", "winning_team": "1",
+        "context": "pals",
+    })
+    conn = db_module.get_connection()
+    asha = conn.execute("SELECT id FROM players WHERE name='Asha Verma'").fetchone()["id"]
+    conn.close()
+    r = client.get(f"/players/{asha}")
+    assert "Meet: North vs South" in r.text
+    assert "PALs" in r.text
+
+
+def test_player_page_placing_source(client):
+    # A placing's tournament source = the tier of matches played that date.
+    client.post("/ingest/match", data={
+        "date": "2026-07-03", "category": "girls_singles",
+        "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
+        "game1": "21-13", "game2": "21-14", "game3": "", "winning_team": "1",
+        "context": "ccs",
+    })
+    csv_content = ("date,category,school,player1,player2,placement\n"
+                   "2026-07-03,girls_singles,North,Asha Verma,,1\n")
+    client.post("/ingest", files={"file": ("pl.csv", csv_content, "text/csv")})
+    conn = db_module.get_connection()
+    asha = conn.execute("SELECT id FROM players WHERE name='Asha Verma'").fetchone()["id"]
+    conn.close()
+    r = client.get(f"/players/{asha}")
+    assert "Tournament placings (1)" in r.text
+    assert "CCS" in r.text
+
+
 def test_player_page_scores_from_viewed_perspective(client):
     # Bea Okafor wins 2-1; stored match-winner perspective: 21-19, 15-21, 21-13
     r = client.post("/ingest/match", data={

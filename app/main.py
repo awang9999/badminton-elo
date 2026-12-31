@@ -191,11 +191,24 @@ def _match_display(conn, match, perspective_pid: int | None = None) -> dict:
     t2 = names(match["team2_p1"], match["team2_p2"])
     winner = t1 if match["winning_team"] == 1 else t2
     loser = t2 if match["winning_team"] == 1 else t1
+    # Source: invitational tier name, or the league meet this match belongs to
+    # (meets link by date + school pair — there is no meet FK on matches).
+    if match["tier"]:
+        source = TIER_LABELS.get(match["tier"], match["tier"])
+    else:
+        meet = conn.execute(
+            """SELECT school_a, school_b FROM meets WHERE date = ?
+                 AND ((school_a = ? AND school_b = ?)
+                   OR (school_a = ? AND school_b = ?))""",
+            (match["date"], match["team1_school"], match["team2_school"],
+             match["team2_school"], match["team1_school"])).fetchone()
+        source = (f"Meet: {meet['school_a']} vs {meet['school_b']}" if meet
+                  else "League")
     return {
         "date": match["date"], "category": match["category"],
         "teams": f"{t1} vs {t2}",
         "score": ", ".join(games) if games else "not reported",
-        "winner": winner, "loser": loser,
+        "winner": winner, "loser": loser, "source": source,
     }
 
 
@@ -232,6 +245,13 @@ def player_page(request: Request, player_id: int, category: str = "", merged: st
                ORDER BY pl.date DESC, pl.placement""",
             (player_id, player_id),
         ).fetchall()
+        # Tournament source per placing: the tier of matches played that date.
+        placings = [dict(p) for p in placings]
+        for p in placings:
+            tiers = {r["tier"] for r in conn.execute(
+                "SELECT DISTINCT tier FROM matches WHERE date = ?",
+                (p["date"],)) if r["tier"]}
+            p["tournament"] = TIER_LABELS[next(iter(tiers))] if len(tiers) == 1 else None
     finally:
         conn.close()
     return _render(

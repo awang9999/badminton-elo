@@ -46,11 +46,12 @@
 <div class="card">
   <h3>Tournament placings ({{ placings|length }})</h3>
   <table>
-    <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Team</th><th>School</th></tr></thead>
+    <thead><tr><th>Date</th><th>Source</th><th>Event</th><th>Place</th><th>Team</th><th>School</th></tr></thead>
     <tbody>
     {% for p in placings %}
       <tr>
         <td>{{ p.date }}</td>
+        <td class="muted">{{ p.tournament or '—' }}</td>
         <td class="muted" title="{{ p.category.replace('_', ' ') }}">{{ labels[p.category] }}</td>
         <td><strong>{{ ordinal(p.placement) }}</strong></td>
         <td>
@@ -67,12 +68,13 @@
 <div class="card">
   <h3>Matches ({{ matches|length }})</h3>
   <table>
-    <thead><tr><th>Date</th><th>Category</th><th>Match</th><th>Score</th><th>Result</th></tr></thead>
+    <thead><tr><th>Date</th><th>Category</th><th>Source</th><th>Match</th><th>Score</th><th>Result</th></tr></thead>
     <tbody>
     {% for m in matches %}
       <tr>
         <td>{{ m.date }}</td>
         <td class="muted">{{ m.category.replace('_', ' ') }}</td>
+        <td class="muted">{{ m.source }}</td>
         <td>{{ m.teams }}</td>
         <td class="muted">{{ m.score }}</td>
         <td>
