@@ -130,6 +130,14 @@ def test_manual_match_doubles_valid(client):
     assert "Created 4 new player" in r.text
 
 
+def test_how_it_works_page(client):
+    r = client.get("/how-it-works")
+    assert r.status_code == 200
+    assert "1500" in r.text
+    assert "K = 32" in r.text
+    assert "mixed_doubles" in r.text
+
+
 def test_options_endpoint(client):
     r = client.get("/options")
     assert r.status_code == 200

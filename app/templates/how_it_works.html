@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}How Ratings Work — Badminton Elo{% endblock %}
+{% block content %}
+<h1>How Ratings Work</h1>
+
+<div class="card">
+  <h3 style="margin-top:0;">The basics</h3>
+  <p>
+    Every player starts each event at a rating of <strong>{{ start_rating|int }}</strong>.
+    After each match, the winner gains points and the loser loses points. How many
+    points move depends on how surprising the result was: if the higher-rated player
+    wins, little changes; if the underdog wins, more points move.
+  </p>
+  <p>
+    Ratings are <strong>recomputed from scratch</strong> every time match data is
+    added, processing matches in date order. That keeps the whole history
+    consistent — there are no stale ratings.
+  </p>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Five independent rating pools</h3>
+  <p>
+    Each event is its own rating pool: <strong>BS</strong> (boys singles),
+    <strong>GS</strong> (girls singles), <strong>BD</strong> (boys doubles),
+    <strong>GD</strong> (girls doubles), and <strong>MX</strong> (mixed doubles).
+    A player's BS rating is only affected by their BS matches, and never cross-contaminates
+    with GS or any doubles event. A player's first match in an event starts them at
+    {{ start_rating|int }} in that pool.
+  </p>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">The Elo formula</h3>
+  <p>The expected score for player A against player B:</p>
+  <pre style="background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.8rem;">E(A) = 1 / (1 + 10^((rating(B) − rating(A)) / 400))</pre>
+  <p>
+    E(A) is the probability A wins, expressed between 0 and 1. Two equally-rated
+    players each have E = 0.5. After the match:
+  </p>
+  <pre style="background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.8rem;">new_rating = old_rating + K × (S − E)
+</pre>
+  <p>
+    where <strong>S</strong> is the actual result (1 for a win, 0 for a loss) and
+    <strong>K = {{ k_factor|int }}</strong> is the maximum points that can move in
+    one match. The winner and loser updates are symmetric: whatever the winner
+    gains, the loser loses.
+  </p>
+  <p>
+    <strong>Example:</strong> two players both rated 1500 face each other. Each has
+    E = 0.5, so the winner gains 32 × (1 − 0.5) = <strong>16 points</strong> and the
+    loser drops 16. If a 1600-rated player beats a 1400-rated player, the favorite
+    was expected to win (E ≈ 0.76), so they gain only ~7.7 — but a 1400-rated
+    player pulling the upset gains ~24.
+  </p>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Doubles and mixed doubles</h3>
+  <p>
+    For BD, GD, and MX, the opposing team is represented by the
+    <strong>average rating of its two players</strong>. Both teammates on a team
+    receive the same rating change: the winning pair each gains
+    K × (1 − E) and the losing pair each loses K × E, where E is computed from the
+    two teams' average ratings. Beating a strong pair is worth more than beating
+    a weak one, same as in singles.
+  </p>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">How games are weighted</h3>
+  <p>
+    <strong>Every match counts equally, regardless of score.</strong> Winning
+    21–0 moves exactly as many points as winning 21–19, and individual games
+    within a match don't matter separately — only the match result (which team
+    won) feeds the rating.
+  </p>
+  <p>
+    This is a deliberate simplification: it keeps ratings stable and the formula
+    easy to explain. A common alternative is <em>point-differential weighting</em>
+    (blowouts move more points), which is a candidate future enhancement — it is
+    <strong>not</strong> currently implemented.
+  </p>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Composite rating</h3>
+  <p>
+    The composite rating is a weighted average of a player's event ratings,
+    covering only the events they have actually played (weights are renormalized
+    across those). Current placeholder weights:
+  </p>
+  <table>
+    <thead><tr><th>Event</th><th>Weight</th></tr></thead>
+    <tbody>
+      {% for c, w in weights.items() %}
+      <tr><td>{{ labels[c] }} ({{ c }})</td><td>{{ w }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">
+    These weights are placeholders pending real-season data; they live in one
+    place in the code and are easy to retune.
+  </p>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0;">Constants</h3>
+  <table>
+    <tbody>
+      <tr><td>Starting rating</td><td>{{ start_rating|int }}</td></tr>
+      <tr><td>K-factor (max points per match)</td><td>{{ k_factor|int }}</td></tr>
+      <tr><td>Rating scale</td><td>standard Elo (400-point divisor)</td></tr>
+      <tr><td>Recompute policy</td><td>full recalculation from all matches, in date order</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

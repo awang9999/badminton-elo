@@ -10,6 +10,8 @@ from app.db import get_connection, init_db
 from app.ingest import ingest_csv, ingest_row
 from app.ratings import (
     COMPOSITE_WEIGHTS,
+    K_FACTOR,
+    START_RATING,
     composite_rating,
     get_ratings_by_player,
     get_wl_records,
@@ -285,6 +287,13 @@ async def ingest_match(
     finally:
         conn.close()
     return _render(request, "partials/ingest_result.html", report=report)
+
+
+@app.get("/how-it-works", response_class=HTMLResponse)
+def how_it_works(request: Request):
+    return _render(request, "how_it_works.html",
+                   start_rating=START_RATING, k_factor=K_FACTOR,
+                   weights=COMPOSITE_WEIGHTS, labels=EVENT_LABELS)
 
 
 @app.get("/healthz")
