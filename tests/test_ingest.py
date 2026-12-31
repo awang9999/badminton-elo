@@ -1,0 +1,98 @@
+import csv
+from pathlib import Path
+
+import pytest
+
+from app.db import get_connection, init_db
+from app.ingest import ingest_csv, normalize_name
+
+HEADER = [
+    "date", "category",
+    "team1_player1", "team1_player2", "team1_school",
+    "team2_player1", "team2_player2", "team2_school",
+    "game1", "game2", "game3", "winning_team",
+]
+
+
+@pytest.fixture
+def conn(tmp_path):
+    c = get_connection(tmp_path / "test.db")
+    init_db(c)
+    yield c
+    c.close()
+
+
+def write_csv(tmp_path, rows, name="m.csv"):
+    p = tmp_path / name
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(HEADER)
+        w.writerows(rows)
+    return p
+
+
+def test_valid_sample(conn):
+    rep = ingest_csv(conn, Path("data/sample.csv").resolve())
+    assert rep.ok, rep.errors
+    assert rep.rows_ingested == 6
+    n_players = conn.execute("SELECT COUNT(*) FROM players").fetchone()[0]
+    assert n_players == 6  # 4 distinct names + Bea appears twice but same player
+    # names are unique across schools in this league
+    assert rep.rows_read == 6
+
+
+def test_normalize_name():
+    assert normalize_name("  Asha   Verma ") == "asha verma"
+
+
+def test_missing_columns(tmp_path, conn):
+    p = tmp_path / "bad.csv"
+    p.write_text("date,category\n2026-01-01,singles\n")
+    rep = ingest_csv(conn, p)
+    assert not rep.ok
+    assert any("missing columns" in e for e in rep.errors)
+
+
+def test_invalid_rows_reported_and_good_rows_ingested(tmp_path, conn):
+    p = write_csv(tmp_path, [
+        # bad date
+        ["2026-13-40", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        # bad category
+        ["2026-01-01", "triples", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        # equal score
+        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "21-21", "21-10", "", "1"],
+        # win by less than 2 below cap
+        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "22-21", "21-10", "", "1"],
+        # 30-cap valid (30-29)
+        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "30-29", "21-15", "", "1"],
+        # doubles missing second player
+        ["2026-01-01", "doubles", "A", "", "S", "B", "C", "S", "21-10", "21-10", "", "1"],
+        # valid row
+        ["2026-01-02", "singles", "A", "", "S", "B", "", "S", "21-15", "21-18", "", "2"],
+    ])
+    rep = ingest_csv(conn, p)
+    assert not rep.ok
+    assert rep.rows_ingested == 2  # the 30-29 row and the final valid row
+    assert len(rep.errors) == 5
+
+
+def test_idempotent_reingest(tmp_path, conn):
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+    ])
+    ingest_csv(conn, p)
+    ingest_csv(conn, p)
+    n = conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
+    assert n == 1
+
+
+def test_player_school_updated(tmp_path, conn):
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "singles", "A", "", "Old School", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-02-01", "singles", "A", "", "New School", "B", "", "S", "21-10", "21-10", "", "1"],
+    ])
+    ingest_csv(conn, p)
+    school = conn.execute(
+        "SELECT school FROM players WHERE name_key = 'a'"
+    ).fetchone()[0]
+    assert school == "New School"
