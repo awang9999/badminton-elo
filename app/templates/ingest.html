@@ -6,6 +6,12 @@
 <div class="card">
   <h3 style="margin-top:0;">Manual entry</h3>
   <form id="matchForm" hx-post="/ingest/match" hx-target="#ingest-result">
+    <datalist id="playerNames">
+      {% for p in players_json %}<option value="{{ p.name }}"></option>{% endfor %}
+    </datalist>
+    <datalist id="schoolNames">
+      {% for s in schools %}<option value="{{ s }}"></option>{% endfor %}
+    </datalist>
     <div class="grid" style="margin-bottom: 0.75rem;">
       <label>Date<br><input type="date" name="date" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
       <label>Category<br>
@@ -20,18 +26,18 @@
     <fieldset style="border:1px solid var(--line); border-radius:6px; margin-bottom:0.75rem;">
       <legend style="padding:0 0.4rem;" class="muted">Team 1</legend>
       <div class="grid">
-        <label>Player 1<br><input type="text" name="team1_player1" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-        <label class="second-player" hidden>Player 2<br><input type="text" name="team1_player2" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-        <label>School<br><input type="text" name="team1_school" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label>Player 1<br><input type="text" name="team1_player1" list="playerNames" required autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label class="second-player" hidden>Player 2<br><input type="text" name="team1_player2" list="playerNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label>School<br><input type="text" name="team1_school" list="schoolNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
       </div>
     </fieldset>
 
     <fieldset style="border:1px solid var(--line); border-radius:6px; margin-bottom:0.75rem;">
       <legend style="padding:0 0.4rem;" class="muted">Team 2</legend>
       <div class="grid">
-        <label>Player 1<br><input type="text" name="team2_player1" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-        <label class="second-player" hidden>Player 2<br><input type="text" name="team2_player2" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-        <label>School<br><input type="text" name="team2_school" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label>Player 1<br><input type="text" name="team2_player1" list="playerNames" required autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label class="second-player" hidden>Player 2<br><input type="text" name="team2_player2" list="playerNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+        <label>School<br><input type="text" name="team2_school" list="schoolNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
       </div>
     </fieldset>
 
@@ -67,6 +73,8 @@
 </div>
 
 <script>
+  const knownPlayers = {{ players_json | tojson }};
+
   const categorySelect = document.getElementById('categorySelect');
   function updatePlayerFields() {
     const doubles = categorySelect.value !== 'singles';
@@ -77,5 +85,19 @@
   }
   categorySelect.addEventListener('change', updatePlayerFields);
   updatePlayerFields();
+
+  // Auto-fill school when a known player name is entered/selected.
+  function autofillSchool(playerInput, schoolInput) {
+    const match = knownPlayers.find(
+      p => p.name.toLowerCase() === playerInput.value.trim().toLowerCase()
+    );
+    if (match && !schoolInput.value.trim()) schoolInput.value = match.school;
+  }
+  const team1Player1 = document.querySelector('[name=team1_player1]');
+  const team1School = document.querySelector('[name=team1_school]');
+  const team2Player1 = document.querySelector('[name=team2_player1]');
+  const team2School = document.querySelector('[name=team2_school]');
+  team1Player1.addEventListener('change', () => autofillSchool(team1Player1, team1School));
+  team2Player1.addEventListener('change', () => autofillSchool(team2Player1, team2School));
 </script>
 {% endblock %}

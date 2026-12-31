@@ -202,9 +202,26 @@ def compare(request: Request, a: int = 0, b: int = 0, category: str = "singles")
     )
 
 
+@app.get("/options")
+def options():
+    """Known player names (with schools) and school names, for form dropdowns."""
+    conn = get_connection()
+    try:
+        players = [
+            {"name": r["name"], "school": r["school"]}
+            for r in conn.execute("SELECT name, school FROM players ORDER BY name")
+        ]
+        schools = sorted({r["school"] for r in conn.execute("SELECT DISTINCT school FROM players")})
+    finally:
+        conn.close()
+    return {"players": players, "schools": schools}
+
+
 @app.get("/ingest", response_class=HTMLResponse)
 def ingest_page(request: Request, uploaded: str = ""):
-    return _render(request, "ingest.html", uploaded=uploaded)
+    data = options()
+    return _render(request, "ingest.html", uploaded=uploaded,
+                   players_json=data["players"], schools=data["schools"])
 
 
 @app.post("/ingest", response_class=HTMLResponse)

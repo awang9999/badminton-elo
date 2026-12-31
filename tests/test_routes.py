@@ -130,6 +130,23 @@ def test_manual_match_doubles_valid(client):
     assert "Created 4 new player" in r.text
 
 
+def test_options_endpoint(client):
+    r = client.get("/options")
+    assert r.status_code == 200
+    data = r.json()
+    names = [p["name"] for p in data["players"]]
+    assert "Asha Verma" in names
+    assert "North" in data["schools"]
+
+
+def test_ingest_page_has_datalists(client):
+    r = client.get("/ingest")
+    assert r.status_code == 200
+    assert 'list="playerNames"' in r.text
+    assert 'list="schoolNames"' in r.text
+    assert "Asha Verma" in r.text  # datalist options rendered
+
+
 def test_manual_match_bad_score(client):
     r = client.post("/ingest/match", data={
         "date": "2026-03-03", "category": "singles",
