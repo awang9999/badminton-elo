@@ -283,6 +283,51 @@ def compare(request: Request, a: int = 0, b: int = 0, category: str = ""):
     )
 
 
+@app.get("/schools", response_class=HTMLResponse)
+def schools_page(request: Request):
+    """Per-school aggregates: player count, avg composite, meet record, top player."""
+    conn = get_connection()
+    try:
+        players = conn.execute("SELECT id, name, school FROM players").fetchall()
+        ratings = get_ratings_by_player(conn)
+        meets = conn.execute("SELECT school_a, school_b, winner FROM meets").fetchall()
+    finally:
+        conn.close()
+
+    stats: dict[str, dict] = {}
+    for p in players:
+        s = stats.setdefault(p["school"],
+                             {"players": 0, "composites": [], "top": None, "w": 0, "l": 0})
+        s["players"] += 1
+        comp = composite_rating(ratings.get(p["id"], {}))
+        if comp is not None:
+            s["composites"].append(comp)
+            if s["top"] is None or comp > s["top"]["composite"]:
+                s["top"] = {"id": p["id"], "name": p["name"], "composite": round(comp, 1)}
+
+    for m in meets:
+        winner = (m["winner"] or "").casefold()
+        if not winner:
+            continue
+        for school in (m["school_a"], m["school_b"]):
+            if school not in stats:
+                continue
+            if school.casefold() == winner:
+                stats[school]["w"] += 1
+            else:
+                stats[school]["l"] += 1
+
+    rows = []
+    for school, s in stats.items():
+        avg = round(sum(s["composites"]) / len(s["composites"]), 1) if s["composites"] else None
+        rows.append({"school": school, "players": s["players"], "avg": avg,
+                     "w": s["w"], "l": s["l"], "top": s["top"]})
+    rows.sort(key=lambda r: (-(r["avg"] if r["avg"] is not None else -1), r["school"]))
+    for i, r in enumerate(rows, 1):
+        r["rank"] = i
+    return _render(request, "schools.html", rows=rows)
+
+
 @app.get("/movers", response_class=HTMLResponse)
 def movers(request: Request, date_from: str = "", date_to: str = "",
            category: str = ""):

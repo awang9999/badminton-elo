@@ -96,8 +96,8 @@ committable and testable.
 - **Acceptance**: meet totals and invitational placings are stored, displayed, and survive re-ingest.
 
 ## Task P5: School dashboard
-- [ ] `/schools`: per school — player count, avg composite, meet record (W-L from meets table), top player
-- [ ] Nav link; tests
+- [x] `/schools`: per school — player count, avg composite, meet record (W-L from meets table), top player
+- [x] Nav link; tests
 - **Acceptance**: schools page ranks schools with aggregates consistent with leaderboard/meets data.
 
 ## Backlog (not scheduled)

@@ -194,3 +194,35 @@ def test_meets_empty_state(client):
     assert page.status_code == 200
     # Sample startup data has no meets.
     assert "No meets recorded yet" in page.text
+
+
+def test_schools_page(client):
+    # Startup ingests sample.csv (North/South players with ratings).
+    content = (
+        "date,venue,school_a,school_b,score_a,score_b,winner,note\n"
+        "2026-01-20,,North,South,20,10,North,\n"
+        "2026-01-21,,North,South,,,\n"  # no winner -> must not count
+    )
+    r = client.post("/ingest", files={"file": ("meets.csv", content, "text/csv")})
+    assert r.status_code == 200
+
+    page = client.get("/schools")
+    assert page.status_code == 200
+    assert "North" in page.text and "South" in page.text
+    # North won one meet, lost none; the winner-less meet is ignored.
+    assert "1–0" in page.text
+    assert "0–1" in page.text
+
+    # Avg composite + top player agree with values computed from the DB.
+    from app.ratings import composite_rating, get_ratings_by_player
+    conn = db_module.get_connection()
+    ratings = get_ratings_by_player(conn)
+    players = conn.execute("SELECT id, name, school FROM players").fetchall()
+    conn.close()
+    north_comps = [c for p in players if p["school"] == "North"
+                   if (c := composite_rating(ratings.get(p["id"], {}))) is not None]
+    assert north_comps
+    assert str(round(sum(north_comps) / len(north_comps), 1)) in page.text
+    top_north = max((p for p in players if p["school"] == "North"),
+                    key=lambda p: composite_rating(ratings.get(p["id"], {})) or -1)
+    assert top_north["name"] in page.text

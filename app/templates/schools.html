@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Schools — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Schools</h1>
+
+<div class="card">
+  {% if rows %}
+  <table>
+    <thead><tr><th>#</th><th>School</th><th>Players</th><th>Avg Composite</th><th>Meet Record</th><th>Top Player</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.rank }}</td>
+        <td><strong>{{ r.school }}</strong></td>
+        <td>{{ r.players }}</td>
+        <td>
+          {% if r.avg is not none %}<strong>{{ r.avg }}</strong>{% else %}<span class="muted">—</span>{% endif %}
+        </td>
+        <td>
+          {% if r.w or r.l %}{{ r.w }}–{{ r.l }}{% else %}<span class="muted">no meets recorded</span>{% endif %}
+        </td>
+        <td>
+          {% if r.top %}
+            <a href="/players/{{ r.top.id }}">{{ r.top.name }}</a>
+            <span class="muted">({{ r.top.composite }})</span>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No schools yet. <a href="/ingest">Ingest match data</a> to get started.</p>
+  {% endif %}
+</div>
+
+<p class="muted">
+  Avg composite averages the composite rating of each school's rated players.
+  Meet record counts meets with a recorded winner; unrecorded results are ignored.
+</p>
+{% endblock %}
