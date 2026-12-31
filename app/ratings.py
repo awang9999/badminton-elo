@@ -6,6 +6,17 @@ from app.db import get_connection
 
 START_RATING = 1500.0
 K_FACTOR = 32.0
+# Lineup weighting mirrors the league's 3/2/1 meet scoring: a first-seed game
+# moves ratings by the full K, second-seed by 2/3, third-seed by 1/3. Games
+# with no recorded lineup (e.g. invitational matches) count at full weight.
+SEED_WEIGHTS = {1: 1.0, 2: 2.0 / 3.0, 3: 1.0 / 3.0}
+
+
+def seed_weight(seed) -> float:
+    """Rating-update weight for a match's lineup seed; unknown = full weight."""
+    if seed is None:
+        return 1.0
+    return SEED_WEIGHTS.get(int(seed), 1.0)
 COMPOSITE_WEIGHTS = {
     "boys_singles": 0.2,
     "girls_singles": 0.2,
@@ -73,14 +84,16 @@ def recompute_all(conn) -> dict:
             r1 = current[(team1[0], category)]
             r2 = current[(team2[0], category)]
             e1 = expected_score(r1, r2)
-            delta = K_FACTOR * ((1 if match["winning_team"] == 1 else 0) - e1)
+            w = seed_weight(match["seed"])
+            delta = w * K_FACTOR * ((1 if match["winning_team"] == 1 else 0) - e1)
             updates = [(team1[0], delta), (team2[0], -delta)]
         else:
             avg2 = sum(current[(p, category)] for p in team2) / len(team2)
             avg1 = sum(current[(p, category)] for p in team1) / len(team1)
             e1 = expected_score(avg1, avg2)
             score = 1.0 if match["winning_team"] == 1 else 0.0
-            delta = K_FACTOR * (score - e1)
+            w = seed_weight(match["seed"])
+            delta = w * K_FACTOR * (score - e1)
             updates = [(p, delta) for p in team1] + [(p, -delta) for p in team2]
 
         for pid, d in updates:

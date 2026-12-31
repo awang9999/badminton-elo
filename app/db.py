@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS matches (
   g2 TEXT,
   g3 TEXT,
   winning_team INTEGER NOT NULL CHECK (winning_team IN (1, 2)),
+  seed INTEGER CHECK (seed IN (1, 2, 3)),  -- lineup position; NULL = unknown
   source_file TEXT
 );
 

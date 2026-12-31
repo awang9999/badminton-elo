@@ -26,9 +26,9 @@ a dashboard for leaderboards, player pages, and head-to-head comparisons.
 ### Schema summary
 
 ```sql
-players(id, name, school, name_key, school_key)   -- name_key = casefolded name, unique
+players(id, name, school, name_key, school_key)   -- identity = (name_key, school_key)
 matches(id, date, category, team1_p1, team1_p2, team2_p1, team2_p2,
-        g1, g2, g3, winning_team, source_file)    -- team*_p2 NULL for singles events
+        g1, g2, g3, winning_team, seed, source_file)  -- seed = lineup 1/2/3, NULL = unknown
 ratings(player_id, category, rating)              -- current rating per player per event
 rating_history(player_id, category, match_id, date, rating)  -- after each match
 ```
@@ -40,12 +40,15 @@ notes for contributors:
 
 - Five **independent rating pools**: `boys_singles`, `girls_singles`, `boys_doubles`,
   `girls_doubles`, `mixed_doubles`. First match in an event starts a player at 1500.
-- Standard Elo: `E = 1 / (1 + 10^((opp − self)/400))`, update `R += K × (S − E)`
-  with `K = 32`. Winner/loser changes are symmetric.
+- Standard Elo: `E = 1 / (1 + 10^((opp − self)/400))`, update `R += K × W × (S − E)`
+  with `K = 32` and lineup weight `W`. Winner/loser changes are symmetric.
 - Doubles events: the opposing team is represented by the **average rating of its
   two players**; both teammates receive the same delta.
-- Every match counts equally regardless of score (no point-differential weighting —
-  that's a candidate future enhancement).
+- **Lineup weighting (W)**: first-seed games move ratings by the full K,
+  second-seed by 2/3, third-seed by 1/3 — mirroring the league's 3/2/1 meet
+  scoring. Games with no recorded lineup (e.g. invitational matches) count
+  fully. Scores within a match don't affect movement (no point-differential
+  weighting — that's a candidate future enhancement).
 - **Composite** = weighted average over the events a player has played (weights
   renormalized), currently placeholders in `COMPOSITE_WEIGHTS`.
 
@@ -110,7 +113,7 @@ file, a `placement` header means a placings file, otherwise it's a matches file.
 ### Matches
 
 ```
-date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team
+date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team,seed
 ```
 
 - `date`: ISO `YYYY-MM-DD`
@@ -119,6 +122,8 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 - `game*`: `winner-loser` per game (e.g. `21-18`); `game3` empty for 2–0 wins.
   All three game fields empty = result-only match (winner recorded, scores not reported)
 - `winning_team`: `1` or `2`
+- `seed` (optional): lineup position — `1`, `2`, or `3`; empty = unknown lineup.
+  Weights rating movement: 1st ×1, 2nd ×2/3, 3rd ×1/3.
 - Players are identified by **name + school**: the same name at two different
   schools is two players (e.g. Justin Li of Westmoor vs Justin Li of South San
   Francisco). Spelling variants of one player are merged from the player page.

@@ -22,11 +22,11 @@ def conn(tmp_path):
     c.close()
 
 
-def write_csv(tmp_path, rows, name="m.csv"):
+def write_csv(tmp_path, rows, name="m.csv", header=None):
     p = tmp_path / name
     with open(p, "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(HEADER)
+        w.writerow(header or HEADER)
         w.writerows(rows)
     return p
 
@@ -42,6 +42,36 @@ def test_valid_sample(conn):
 
 def test_normalize_name():
     assert normalize_name("  Asha   Verma ") == "asha verma"
+
+
+def test_seed_column_parsed(tmp_path, conn):
+    header = HEADER + ["seed"]
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1", "2"],
+        ["2026-01-02", "boys_singles", "C", "", "S", "D", "", "S", "21-10", "21-10", "", "1", ""],
+    ], header=header)
+    ingest_csv(conn, p)
+    seeds = [r["seed"] for r in conn.execute("SELECT seed FROM matches ORDER BY id")]
+    assert seeds == [2, None]
+
+
+def test_no_seed_column_is_null(tmp_path, conn):
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+    ])
+    ingest_csv(conn, p)
+    seed = conn.execute("SELECT seed FROM matches").fetchone()["seed"]
+    assert seed is None
+
+
+def test_invalid_seed_rejected(tmp_path, conn):
+    header = HEADER + ["seed"]
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1", "4"],
+    ], header=header)
+    rep = ingest_csv(conn, p)
+    assert not rep.ok
+    assert any("seed" in e for e in rep.errors)
 
 
 def test_missing_columns(tmp_path, conn):

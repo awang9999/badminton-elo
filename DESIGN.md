@@ -48,10 +48,11 @@ CREATE TABLE matches (
   team1_p2 INTEGER REFERENCES players(id),  -- NULL for singles
   team2_p1 INTEGER NOT NULL REFERENCES players(id),
   team2_p2 INTEGER REFERENCES players(id),  -- NULL for singles
-  g1 TEXT NOT NULL,              -- e.g. "21-18"
-  g2 TEXT NOT NULL,
+  g1 TEXT,                       -- e.g. "21-18"; NULL for result-only matches
+  g2 TEXT,
   g3 TEXT,                       -- NULL if 2-0
-  winning_team INTEGER NOT NULL CHECK (winning_team IN (1, 2))
+  winning_team INTEGER NOT NULL CHECK (winning_team IN (1, 2)),
+  seed INTEGER CHECK (seed IN (1, 2, 3))  -- lineup position; NULL = unknown
 );
 
 CREATE TABLE ratings (
@@ -72,9 +73,9 @@ match — a match row does not repeat school columns.
 Single CSV file, header row:
 
 ```
-date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team
-2026-01-10,girls_singles,Asha Verma,,North,Bea Okafor,,South,21-18,21-19,,1
-2026-01-12,boys_doubles,Cal Reyes,Dee Lin,North,Eli Novak,Fin Iyer,South,21-15,18-21,21-17,2
+date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team,seed
+2026-01-10,girls_singles,Asha Verma,,North,Bea Okafor,,South,21-18,21-19,,1,1
+2026-01-12,boys_doubles,Cal Reyes,Dee Lin,North,Eli Novak,Fin Iyer,South,21-15,18-21,21-17,2,2
 ```
 
 - `team1_player2` / `team2_player2` empty for the singles events; required for
@@ -82,6 +83,8 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 - `team*_school` is the pair's school. A player's identity is (name, school),
   so the same name at two schools is two different players.
 - `winning_team` is `1` or `2`.
+- `seed` (optional) is the lineup position `1`/`2`/`3`; empty = unknown lineup
+  (counts at full rating weight).
 - `game3` empty when a team wins 2-0.
 - Validation rules: valid ISO date, category in enum, scores match `^\d{1,2}-\d{1,2}$`
   with a sane winner (badminton scoring: 21-point games, win by 2, cap at 30),
@@ -91,7 +94,8 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 ## Rating engine
 
 - Starting rating: **1500** for a player's first match in each event.
-- K-factor: **32** (configurable constant).
+- K-factor: **32** (configurable constant), scaled by lineup seed weight:
+  1st ×1, 2nd ×2/3, 3rd ×1/3, unknown ×1 — mirrors the 3/2/1 meet scoring.
 - Processing order: all matches sorted by date (stable, file order breaks ties).
 - Singles events: standard Elo — expected score from rating difference, symmetric update.
 - Doubles events: opposing team's expected score is computed from the two

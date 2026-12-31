@@ -13,6 +13,7 @@ from app.ratings import (
     get_ratings_by_player,
     get_wl_records,
     recompute_all,
+    seed_weight,
 )
 
 HEADER = [
@@ -44,6 +45,59 @@ def test_expected_score_symmetry():
     assert expected_score(1500, 1500) == 0.5
     assert expected_score(1600, 1400) > 0.5
     assert abs(expected_score(1500, 1500) + expected_score(1500, 1500) - 1.0) < 1e-9
+
+
+def test_seed_weighting(tmp_path, conn):
+    # Lineup seed scales the rating delta: 1st full, 2nd 2/3, 3rd 1/3.
+    header = HEADER + ["seed"]
+    p = tmp_path / "seeded.csv"
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        for i, (winner, loser, seed) in enumerate([
+            ("A", "B", "1"), ("C", "D", "2"), ("E", "F", "3"), ("G", "H", ""),
+        ]):
+            w.writerow([f"2026-01-0{i + 1}", "boys_singles", winner, "", "S",
+                        loser, "", "S", "21-10", "21-10", "", "1", seed])
+    ingest_csv(conn, p)
+    recompute_all(conn)
+    ratings = get_ratings_by_player(conn)
+    # Players are created in row order (A=1..H=8); each match is against an
+    # equal-rated opponent, so the winner gains K * W * 0.5.
+    assert ratings[1]["boys_singles"] == pytest.approx(1500 + 32 * 1.0 * 0.5)
+    assert ratings[2]["boys_singles"] == pytest.approx(1500 - 32 * 1.0 * 0.5)
+    assert ratings[3]["boys_singles"] == pytest.approx(1500 + 32 * (2 / 3) * 0.5)
+    assert ratings[4]["boys_singles"] == pytest.approx(1500 - 32 * (2 / 3) * 0.5)
+    assert ratings[5]["boys_singles"] == pytest.approx(1500 + 32 * (1 / 3) * 0.5)
+    assert ratings[6]["boys_singles"] == pytest.approx(1500 - 32 * (1 / 3) * 0.5)
+    # Empty seed = unknown lineup = full weight.
+    assert ratings[7]["boys_singles"] == pytest.approx(1516.0)
+    assert ratings[8]["boys_singles"] == pytest.approx(1484.0)
+
+
+def test_seed_weighting_doubles(tmp_path, conn):
+    header = HEADER + ["seed"]
+    p = tmp_path / "seeded_d.csv"
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        w.writerow(["2026-01-01", "boys_doubles", "A", "B", "S", "C", "D", "S",
+                    "21-10", "21-10", "", "1", "2"])
+    ingest_csv(conn, p)
+    recompute_all(conn)
+    ratings = get_ratings_by_player(conn)
+    delta = 32 * (2 / 3) * 0.5
+    assert ratings[1]["boys_doubles"] == pytest.approx(1500 + delta)
+    assert ratings[2]["boys_doubles"] == pytest.approx(1500 + delta)
+    assert ratings[3]["boys_doubles"] == pytest.approx(1500 - delta)
+    assert ratings[4]["boys_doubles"] == pytest.approx(1500 - delta)
+
+
+def test_seed_weight_helper():
+    assert seed_weight(1) == 1.0
+    assert seed_weight(2) == pytest.approx(2 / 3)
+    assert seed_weight(3) == pytest.approx(1 / 3)
+    assert seed_weight(None) == 1.0
 
 
 def test_singles_hand_computed(tmp_path, conn):

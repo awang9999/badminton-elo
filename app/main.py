@@ -474,6 +474,7 @@ async def ingest_match(
     game2: str = Form(...),
     game3: str = Form(""),
     winning_team: str = Form(...),
+    seed: str = Form(""),
 ):
     row = {
         "date": date, "category": category,
@@ -482,7 +483,7 @@ async def ingest_match(
         "team2_player1": team2_player1, "team2_player2": team2_player2,
         "team2_school": team2_school,
         "game1": game1, "game2": game2, "game3": game3,
-        "winning_team": winning_team,
+        "winning_team": winning_team, "seed": seed,
     }
     conn = get_connection()
     try:

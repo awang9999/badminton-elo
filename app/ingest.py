@@ -133,6 +133,13 @@ def _validate_row(row: dict[str, str], line_no: int) -> list[str]:
         errors.append(f"{prefix} winning_team '{_field(row, 'winning_team')}' is not 1 or 2")
         winning_team = 0
 
+    seed_raw = _field(row, "seed")
+    if seed_raw and seed_raw not in ("1", "2", "3"):
+        errors.append(
+            f"{prefix} seed must be 1, 2, or 3 (or empty for an unknown lineup), "
+            f"got '{seed_raw}'"
+        )
+
     t1p1 = _field(row, "team1_player1")
     t1p2 = _field(row, "team1_player2")
     t2p1 = _field(row, "team2_player1")
@@ -219,16 +226,19 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
     g1 = _field(row, "game1") or None
     g2 = _field(row, "game2") or None
     g3 = _field(row, "game3") or None
+    seed_raw = _field(row, "seed")
     conn.execute(
         """INSERT INTO matches
            (date, category, team1_p1, team1_p2, team2_p1, team2_p2,
-            g1, g2, g3, winning_team, source_file)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            g1, g2, g3, winning_team, seed, source_file)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             _field(row, "date"), category,
             p1, p2 or None, p3, p4 or None,
             g1, g2, g3,
-            int(_field(row, "winning_team")), source_file,
+            int(_field(row, "winning_team")),
+            int(seed_raw) if seed_raw else None,
+            source_file,
         ),
     )
     conn.commit()
