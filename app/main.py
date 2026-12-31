@@ -38,7 +38,7 @@ EVENT_LABELS = {
 # (e.g. invitational-only teams) and only appear under "All leagues".
 LEAGUES = {
     "PAL Bay League": {
-        "Carlmont", "Aragon", "Westmoor", "Menlo-Atherton",
+        "Carlmont", "Aragon", "Westmoor", "Menlo-Atherton", "San Mateo",
         "Mills", "Burlingame", "South San Francisco",
     },
 }
