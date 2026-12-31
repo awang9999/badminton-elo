@@ -1,0 +1,144 @@
+# Badminton Elo Rankings
+
+A small web app for a school badminton league. It ingests match results (CSV upload
+or manual form entry), computes per-player Elo ratings across five events, and serves
+a dashboard for leaderboards, player pages, and head-to-head comparisons.
+
+## How game data is stored
+
+**SQLite is the source of truth — CSVs are an input format only.**
+
+- All matches live in `data/elo.db` (SQLite), in the `matches` table along with
+  `players`, `ratings`, and `rating_history`. The database file is gitignored; it is
+  created automatically on first run.
+- **CSV upload**: an uploaded file is saved under `data/uploads/` for provenance and
+  each match row records its `source_file`. Re-uploading the same file *replaces*
+  that file's previously ingested rows (idempotent), so corrections are just
+  "fix the CSV, re-upload".
+- **Manual entry**: matches added through the web form are tagged
+  `source_file = "manual form"` and are never touched by CSV re-ingestion.
+- **Ratings are never incrementally updated.** Every ingest triggers a full
+  recomputation of all ratings and history from the complete matches table, in date
+  order. At league scale (≤ ~1000 matches/season) this is instant and always correct.
+- If you change the schema (e.g. the category enum), delete `data/elo.db` and let
+  the app recreate it, then re-ingest your data.
+
+### Schema summary
+
+```sql
+players(id, name, school, name_key, school_key)   -- name_key = casefolded name, unique
+matches(id, date, category, team1_p1, team1_p2, team2_p1, team2_p2,
+        g1, g2, g3, winning_team, source_file)    -- team*_p2 NULL for singles events
+ratings(player_id, category, rating)              -- current rating per player per event
+rating_history(player_id, category, match_id, date, rating)  -- after each match
+```
+
+## The rating model (short version)
+
+Full explanation for users lives on the app's `/how-it-works` page; implementation
+notes for contributors:
+
+- Five **independent rating pools**: `boys_singles`, `girls_singles`, `boys_doubles`,
+  `girls_doubles`, `mixed_doubles`. First match in an event starts a player at 1500.
+- Standard Elo: `E = 1 / (1 + 10^((opp − self)/400))`, update `R += K × (S − E)`
+  with `K = 32`. Winner/loser changes are symmetric.
+- Doubles events: the opposing team is represented by the **average rating of its
+  two players**; both teammates receive the same delta.
+- Every match counts equally regardless of score (no point-differential weighting —
+  that's a candidate future enhancement).
+- **Composite** = weighted average over the events a player has played (weights
+  renormalized), currently placeholders in `COMPOSITE_WEIGHTS`.
+
+## Project structure
+
+```
+elo/
+├── app/
+│   ├── main.py            # FastAPI app: routes, template rendering
+│   ├── db.py              # SQLite connection helpers + schema (SCHEMA constant)
+│   ├── ingest.py          # CSV parsing/validation, ingest_row/ingest_csv, CLI entry
+│   ├── ratings.py         # Elo engine: recompute_all, composite, W-L, constants
+│   └── templates/         # Jinja2 templates (base + pages + HTMX partials/)
+├── data/
+│   ├── sample.csv         # demo data, auto-ingested on first run if DB is empty
+│   ├── elo.db             # SQLite database (gitignored, auto-created)
+│   └── uploads/           # uploaded CSVs kept for provenance (gitignored)
+├── tests/
+│   ├── test_ingest.py     # CSV parsing + validation tests
+│   ├── test_ratings.py    # Elo engine tests (hand-computed cases)
+│   └── test_routes.py     # route/integration tests via FastAPI TestClient
+├── DESIGN.md              # high-level design + decisions log
+├── TASKS.md               # task breakdown and status
+└── requirements.txt
+```
+
+No frontend build step: templates are server-rendered Jinja2, with HTMX for
+interactivity and Chart.js from CDN for charts.
+
+## Getting started
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+# run the app (auto-creates data/elo.db and ingests data/sample.csv if empty)
+.venv/bin/uvicorn app.main:app --reload
+# → http://127.0.0.1:8000
+```
+
+### Tests
+
+```bash
+.venv/bin/python -m pytest tests/ -q
+```
+
+All tests use temporary databases (`tmp_path` + monkeypatched `DB_PATH`), so they
+never touch `data/elo.db`.
+
+### CLI ingestion
+
+```bash
+.venv/bin/python -m app.ingest path/to/matches.csv
+```
+
+## CSV format
+
+```
+date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team
+```
+
+- `date`: ISO `YYYY-MM-DD`
+- `category`: one of the five event names above
+- `team*_player2`: empty for singles events, required for doubles events
+- `game*`: `winner-loser` per game (e.g. `21-18`); `game3` empty for 2–0 wins
+- `winning_team`: `1` or `2`
+- School columns are informational; a player's canonical school is stored on the
+  player record (latest value seen wins)
+
+Validation rejects bad dates, unknown categories, nonsensical scores (must be
+won at 21, by 2, capped at 30), and wrong player counts per event. Invalid rows
+are reported individually, never silently dropped.
+
+## Contributor notes
+
+- **Python 3.14+**, no framework magic beyond FastAPI; keep it simple — plain
+  `sqlite3`, no ORM.
+- **One validation path**: manual form entries and CSV rows both go through
+  `ingest_row()` in `app/ingest.py`. Don't add validation anywhere else.
+- **Tunable constants** live at the top of `app/ratings.py` (`START_RATING`,
+  `K_FACTOR`, `COMPOSITE_WEIGHTS`). The `/how-it-works` page reads them, so it
+  stays in sync automatically.
+- **Event labels/abbreviations** (BS, GS, BD, GD, MX) are in `EVENT_LABELS` in
+  `app/main.py`.
+- Routes render templates via `_render()`; HTMX partials live in
+  `templates/partials/`.
+- Before committing, run the test suite; there is no linter configured yet.
+- Design decisions are recorded in `DESIGN.md` (decisions log at the bottom) —
+  append there when making a non-obvious choice.
+
+## Roadmap (phase 2)
+
+- School-level aggregates (avg composite Elo, school ranking)
+- Point-differential K weighting (stretch)
+- Docker packaging + homelab deployment
+- Season/date-range filtering
