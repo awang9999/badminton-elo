@@ -61,6 +61,9 @@ def test_ingest_page_batch_grids(client):
     assert 'id="matchGridBody"' in r.text
     assert 'id="placingBatchForm"' in r.text
     assert 'id="pasteInput"' in r.text
+    # Wide layout + abbreviated category labels.
+    assert 'class="wide"' in r.text
+    assert '>BS</option>' in r.text
 
 
 def test_ingest_matches_batch(client):

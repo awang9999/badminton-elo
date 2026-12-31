@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Ingest — Badminton Elo{% endblock %}
+{% block main_class %}wide{% endblock %}
 {% block content %}
 <h1>Add Match Data</h1>
 
@@ -39,7 +40,8 @@
     <details style="margin-bottom: 0.75rem;">
       <summary class="muted" style="cursor: pointer; font-size: 0.9rem;">Paste results instead (CSV / TSV lines)</summary>
       <p class="muted" style="font-size: 0.85rem; margin: 0.4rem 0;">
-        One match per line, columns in this order (the date comes from the field above):<br>
+        One match per line, columns in this order (the date comes from the field above;
+        category may be a full name or an abbreviation — BS/GS/BD/GD/MX):<br>
         <code style="font-size: 0.78rem;">category, team1_player1, team1_player2, team1_school, team2_player1, team2_player2, team2_school, game1, game2, game3, winning_team, seed, tier</code><br>
         Commas or tabs both work (paste straight from a spreadsheet); a leading date column is ignored.
         Parsed rows land in the grid below so you can review them before saving.
@@ -67,11 +69,11 @@
             <td class="row-num muted">1</td>
             <td>
               <select name="category">
-                <option value="boys_singles">Boys singles</option>
-                <option value="girls_singles">Girls singles</option>
-                <option value="boys_doubles">Boys doubles</option>
-                <option value="girls_doubles">Girls doubles</option>
-                <option value="mixed_doubles">Mixed doubles</option>
+                <option value="boys_singles">BS</option>
+                <option value="girls_singles">GS</option>
+                <option value="boys_doubles">BD</option>
+                <option value="girls_doubles">GD</option>
+                <option value="mixed_doubles">MX</option>
               </select>
             </td>
             <td><input type="text" name="team1_player1" list="playerNames" autocomplete="off" placeholder="Name"></td>
@@ -133,11 +135,11 @@
             <td class="row-num muted">1</td>
             <td>
               <select name="category">
-                <option value="boys_singles">Boys singles</option>
-                <option value="girls_singles">Girls singles</option>
-                <option value="boys_doubles">Boys doubles</option>
-                <option value="girls_doubles">Girls doubles</option>
-                <option value="mixed_doubles">Mixed doubles</option>
+                <option value="boys_singles">BS</option>
+                <option value="girls_singles">GS</option>
+                <option value="boys_doubles">BD</option>
+                <option value="girls_doubles">GD</option>
+                <option value="mixed_doubles">MX</option>
               </select>
             </td>
             <td><input type="text" name="school" list="schoolNames" autocomplete="off" placeholder="School"></td>
@@ -228,6 +230,9 @@
 
 <script>
   const knownPlayers = {{ players_json | tojson }};
+  // Paste parser accepts category abbreviations as well as full names.
+  const CAT_ALIASES = { bs: 'boys_singles', gs: 'girls_singles', bd: 'boys_doubles',
+                        gd: 'girls_doubles', mx: 'mixed_doubles' };
   const matchBody = document.getElementById('matchGridBody');
   const placingBody = document.getElementById('placingGridBody');
   const meetBody = document.getElementById('meetGridBody');
@@ -347,11 +352,12 @@
       if (cols.length === 14 && /^\d{4}-\d{2}-\d{2}$/.test(cols[0])) cols = cols.slice(1);
       if (cols.length < 11) { skipped++; continue; }
       const [category, t1p1, t1p2, t1s, t2p1, t2p2, t2s, g1, g2, g3, winner, seed, tier] = cols;
+      const catValue = CAT_ALIASES[(category || '').toLowerCase()] || category;
       let context = '';
       if (['1', '2', '3'].includes(seed)) context = seed;
       else if (['pals', 'ccs', 'norcal'].includes((tier || '').toLowerCase())) context = tier.toLowerCase();
       addRow(matchBody, {
-        category: category, team1_player1: t1p1, team1_player2: t1p2, team1_school: t1s,
+        category: catValue, team1_player1: t1p1, team1_player2: t1p2, team1_school: t1s,
         team2_player1: t2p1, team2_player2: t2p2, team2_school: t2s,
         game1: g1, game2: g2, game3: g3, winning_team: winner, context: context,
       });

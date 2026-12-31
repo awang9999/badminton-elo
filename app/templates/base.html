@@ -23,6 +23,7 @@
     .search-results a:hover { background: var(--bg); }
     .search-results .school { color: var(--muted); font-size: 0.85rem; }
     main { max-width: 960px; margin: 1.5rem auto; padding: 0 1rem; }
+    main.wide { max-width: 1440px; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); }
@@ -61,7 +62,7 @@
       <div id="search-results" class="search-results"></div>
     </div>
   </header>
-  <main>
+  <main class="{% block main_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
 </body>
