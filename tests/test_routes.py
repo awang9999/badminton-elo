@@ -42,6 +42,27 @@ def test_leaderboard_category_and_school_filter(client):
     assert "Bea Okafor" not in r.text
 
 
+def test_player_page_scores_from_viewed_perspective(client):
+    # Bea Okafor wins 2-1; stored match-winner perspective: 21-19, 15-21, 21-13
+    r = client.post("/ingest/match", data={
+        "date": "2026-06-01", "category": "girls_singles",
+        "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
+        "game1": "21-19", "game2": "15-21", "game3": "21-13", "winning_team": "2",
+    })
+    assert "Match saved" in r.text
+    conn = db_module.get_connection()
+    asha = conn.execute("SELECT id FROM players WHERE name='Asha Verma'").fetchone()["id"]
+    bea = conn.execute("SELECT id FROM players WHERE name='Bea Okafor'").fetchone()["id"]
+    conn.close()
+    # Asha lost: her page shows HER score first per game: 19-21, 21-15, 13-21
+    r = client.get(f"/players/{asha}")
+    assert "19-21, 21-15, 13-21" in r.text
+    # Bea won: her page shows her score first (same as stored): 21-19, 15-21, 21-13
+    r = client.get(f"/players/{bea}")
+    assert "21-19, 15-21, 21-13" in r.text
+
+
 def test_search(client):
     r = client.get("/players/search?q=asha")
     assert r.status_code == 200

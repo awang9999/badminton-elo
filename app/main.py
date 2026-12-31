@@ -143,7 +143,7 @@ def search_players(request: Request, q: str = ""):
     return _render(request, "partials/search_results.html", rows=rows)
 
 
-def _match_display(conn, match) -> dict:
+def _match_display(conn, match, perspective_pid: int | None = None) -> dict:
     def names(p1, p2):
         out = []
         for pid in (p1, p2):
@@ -154,6 +154,28 @@ def _match_display(conn, match) -> dict:
         return " / ".join(out)
 
     games = [g for g in (match["g1"], match["g2"], match["g3"]) if g]
+    # Scores are stored from the match winner's perspective (winner's score
+    # first in each game). For a specific viewer, re-order so their score leads.
+    if games and perspective_pid is not None:
+        t1_ids = {match["team1_p1"], match["team1_p2"]} - {None}
+        t2_ids = {match["team2_p1"], match["team2_p2"]} - {None}
+        if perspective_pid in t1_ids and perspective_pid not in t2_ids:
+            side = 1
+        elif perspective_pid in t2_ids and perspective_pid not in t1_ids:
+            side = 2
+        else:
+            side = 0  # not on exactly one side: keep stored order
+        if side:
+            reordered = []
+            for g in games:
+                a, b = (int(x) for x in g.split("-"))
+                # stored convention: a = match winner's score
+                if match["winning_team"] == 1:
+                    s1, s2 = a, b
+                else:
+                    s1, s2 = b, a
+                reordered.append(f"{s1}-{s2}" if side == 1 else f"{s2}-{s1}")
+            games = reordered
     t1 = names(match["team1_p1"], match["team1_p2"])
     t2 = names(match["team2_p1"], match["team2_p2"])
     winner = t1 if match["winning_team"] == 1 else t2
@@ -189,7 +211,7 @@ def player_page(request: Request, player_id: int, category: str = "", merged: st
                ORDER BY date DESC, id DESC""",
             (player_id,) * 4,
         ).fetchall()
-        matches = [_match_display(conn, m) for m in matches]
+        matches = [_match_display(conn, m, player_id) for m in matches]
         placings = conn.execute(
             """SELECT pl.*, p1.name AS player1_name, p2.name AS player2_name
                FROM placings pl
