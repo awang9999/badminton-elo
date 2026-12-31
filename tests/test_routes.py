@@ -342,3 +342,36 @@ def test_meet_detail_without_match_data(client):
     conn.close()
     r = client.get(f"/meets/{meet_id}")
     assert "No individual match data" in r.text
+
+
+def test_league_filter(client):
+    csv_content = (
+        "date,category,team1_player1,team1_player2,team1_school,"
+        "team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team\n"
+        "2026-02-01,boys_singles,Carl Bay,,Carlmont,Nowhere Neo,,Nowhere High,21-15,21-18,,1\n"
+    )
+    client.post("/ingest", files={"file": ("lg.csv", csv_content, "text/csv")})
+
+    # Leaderboard: league filter keeps only league-school players.
+    r = client.get("/", params={"category": "boys_singles", "league": "PAL Bay League"})
+    assert "Carl Bay" in r.text
+    assert "Nowhere Neo" not in r.text
+    # Without a filter, both show.
+    r = client.get("/", params={"category": "boys_singles"})
+    assert "Carl Bay" in r.text
+    assert "Nowhere Neo" in r.text
+    # An unknown league name is ignored (same as no filter).
+    r = client.get("/", params={"category": "boys_singles", "league": "Bogus League"})
+    assert "Nowhere Neo" in r.text
+
+    # Schools page: league filter narrows the school list.
+    r = client.get("/schools", params={"league": "PAL Bay League"})
+    assert "Carlmont" in r.text
+    assert "Nowhere High" not in r.text
+    assert "North" not in r.text  # sample-data school, not in the league
+    r = client.get("/schools")
+    assert "Nowhere High" in r.text
+
+    # The dropdown renders on both pages.
+    assert "PAL Bay League" in client.get("/").text
+    assert "PAL Bay League" in client.get("/schools").text

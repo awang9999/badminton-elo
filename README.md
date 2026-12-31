@@ -162,6 +162,11 @@ noted as such in the seed file). Meets with only first-seed lineups recorded
 cannot be inferred: other schools in the league report just their first-seed
 games, so totals for those meets must come from league records instead.
 
+League membership lives in `LEAGUES` in `app/main.py` (school names, matched
+case-insensitively). The leaderboard and `/schools` pages carry a league
+filter; schools outside every league (invitational-only teams) only appear
+under "All leagues".
+
 ### Placings (tournament results)
 
 ```

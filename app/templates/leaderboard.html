@@ -5,17 +5,24 @@
 
 <div class="tabs" style="margin-bottom: 1rem;">
   {% for c in categories %}
-    <a href="/?category={{ c }}{% if school %}&school={{ school }}{% endif %}"
+    <a href="/?category={{ c }}{% if school %}&school={{ school }}{% endif %}{% if league %}&league={{ league }}{% endif %}"
        title="{{ c.replace('_', ' ') }}"
        class="{{ 'active' if category == c }}">{{ labels[c] }}</a>
   {% endfor %}
-  <a href="/?category=composite{% if school %}&school={{ school }}{% endif %}"
+  <a href="/?category=composite{% if school %}&school={{ school }}{% endif %}{% if league %}&league={{ league }}{% endif %}"
      class="{{ 'active' if category == 'composite' }}">Composite</a>
 </div>
 
 <div class="card">
-  <form method="get" action="/" style="display:flex; gap:0.5rem; align-items:center;">
+  <form method="get" action="/" style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
     <input type="hidden" name="category" value="{{ category }}">
+    <label class="muted">League:</label>
+    <select name="league" onchange="this.form.submit()">
+      <option value="">All leagues</option>
+      {% for lg in leagues %}
+        <option value="{{ lg }}" {{ 'selected' if lg == league }}>{{ lg }}</option>
+      {% endfor %}
+    </select>
     <label class="muted">School:</label>
     <select name="school" onchange="this.form.submit()">
       <option value="">All schools</option>

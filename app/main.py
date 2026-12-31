@@ -34,6 +34,27 @@ EVENT_LABELS = {
     "mixed_doubles": "MX",
 }
 
+# School -> league membership. Schools not listed here belong to no league
+# (e.g. invitational-only teams) and only appear under "All leagues".
+LEAGUES = {
+    "PAL Bay League": {
+        "Carlmont", "Aragon", "Westmoor", "Menlo-Atherton",
+        "Mills", "Burlingame", "South San Francisco",
+    },
+}
+_LEAGUE_MEMBERS_CF = {
+    name: frozenset(m.casefold() for m in members) for name, members in LEAGUES.items()
+}
+
+
+def league_of(school: str) -> str | None:
+    """League name for a school, or None if it is not in any league."""
+    key = (school or "").casefold()
+    for league, members in _LEAGUE_MEMBERS_CF.items():
+        if key in members:
+            return league
+    return None
+
 
 @app.on_event("startup")
 def startup() -> None:
@@ -53,13 +74,16 @@ def _render(request: Request, template: str, **ctx):
     return templates.TemplateResponse(request, template, ctx)
 
 
-def _leaderboard_rows(conn, category: str, school: str | None) -> list[dict]:
+def _leaderboard_rows(conn, category: str, school: str | None,
+                      league: str | None = None) -> list[dict]:
     players = conn.execute("SELECT id, name, school FROM players").fetchall()
     ratings = get_ratings_by_player(conn)
     wl = get_wl_records(conn)
     rows = []
     for p in players:
         if school and p["school"].casefold() != school.casefold():
+            continue
+        if league and league_of(p["school"]) != league:
             continue
         cats = ratings.get(p["id"], {})
         if category == "composite":
@@ -82,18 +106,23 @@ def _leaderboard_rows(conn, category: str, school: str | None) -> list[dict]:
 
 
 @app.get("/", response_class=HTMLResponse)
-def leaderboard(request: Request, category: str = "composite", school: str = ""):
+def leaderboard(request: Request, category: str = "composite", school: str = "",
+               league: str = ""):
     if category not in CATEGORIES + ["composite"]:
         category = "composite"
+    if league not in LEAGUES:  # unknown league names are ignored
+        league = ""
     conn = get_connection()
     try:
         schools = sorted({r["school"] for r in conn.execute("SELECT DISTINCT school FROM players")})
-        rows = _leaderboard_rows(conn, category, school or None)
+        if league:
+            schools = [s for s in schools if league_of(s) == league]
+        rows = _leaderboard_rows(conn, category, school or None, league or None)
     finally:
         conn.close()
     return _render(request, "leaderboard.html", rows=rows, category=category,
                    schools=schools, school=school, categories=CATEGORIES,
-                   labels=EVENT_LABELS)
+                   labels=EVENT_LABELS, leagues=sorted(LEAGUES), league=league)
 
 
 @app.get("/players/search", response_class=HTMLResponse)
@@ -304,8 +333,10 @@ def compare(request: Request, a: int = 0, b: int = 0, category: str = ""):
 
 
 @app.get("/schools", response_class=HTMLResponse)
-def schools_page(request: Request):
+def schools_page(request: Request, league: str = ""):
     """Per-school aggregates: player count, avg composite, meet record, top player."""
+    if league not in LEAGUES:  # unknown league names are ignored
+        league = ""
     conn = get_connection()
     try:
         players = conn.execute("SELECT id, name, school FROM players").fetchall()
@@ -339,13 +370,16 @@ def schools_page(request: Request):
 
     rows = []
     for school, s in stats.items():
+        if league and league_of(school) != league:
+            continue
         avg = round(sum(s["composites"]) / len(s["composites"]), 1) if s["composites"] else None
         rows.append({"school": school, "players": s["players"], "avg": avg,
                      "w": s["w"], "l": s["l"], "top": s["top"]})
     rows.sort(key=lambda r: (-(r["avg"] if r["avg"] is not None else -1), r["school"]))
     for i, r in enumerate(rows, 1):
         r["rank"] = i
-    return _render(request, "schools.html", rows=rows)
+    return _render(request, "schools.html", rows=rows,
+                   leagues=sorted(LEAGUES), league=league)
 
 
 @app.get("/movers", response_class=HTMLResponse)
