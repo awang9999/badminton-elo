@@ -94,6 +94,27 @@ def test_site_auth_login_flow(client, monkeypatch):
     assert r.status_code == 303
 
 
+def test_login_rate_limit(client, monkeypatch):
+    from app import auth as auth_module
+    monkeypatch.setenv("HS_AUTH_USER", "coach")
+    monkeypatch.setenv("HS_AUTH_PASS", "s3cret-pass")
+    monkeypatch.setenv("HS_SECRET", "test-secret")
+    monkeypatch.setattr(auth_module, "MAX_FAILURES", 3)
+    monkeypatch.setattr(auth_module, "LOCK_WINDOW", 0.3)
+    auth_module._failures.clear()
+    for _ in range(3):
+        client.post("/login", data={"username": "coach", "password": "wrong"})
+    # Locked out: even the correct password is refused while the window holds.
+    r = client.post("/login", data={"username": "coach", "password": "s3cret-pass"})
+    assert "Too many failed attempts" in r.text
+    import time
+    time.sleep(0.35)
+    # Window expired -> login works again.
+    r = client.post("/login", data={"username": "coach", "password": "s3cret-pass"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+
+
 def test_ingest_page_batch_grids(client):
     r = client.get("/ingest")
     assert r.status_code == 200

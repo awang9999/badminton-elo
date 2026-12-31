@@ -10,6 +10,7 @@ from __future__ import annotations
 import hmac
 import os
 import secrets as pysecrets
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -21,6 +22,12 @@ from starlette.responses import RedirectResponse, Response
 COOKIE = "hs_session"
 MAX_AGE = 30 * 24 * 3600  # 30 days
 EXEMPT_PATHS = {"/login", "/logout", "/healthz"}
+
+# Login brute-force guard: MAX_FAILURES failed attempts from one IP within
+# LOCK_WINDOW seconds locks that IP out of the login form.
+LOCK_WINDOW = 900.0
+MAX_FAILURES = 8
+_failures: dict[str, list[float]] = {}
 
 _SECRET_FILE = Path(__file__).resolve().parent.parent / "data" / "secret_key"
 
@@ -76,6 +83,35 @@ def safe_next(target: str | None) -> str:
     if target and target.startswith("/") and not target.startswith("//"):
         return target
     return "/"
+
+
+def client_ip(request: Request) -> str:
+    """Best-effort client IP: X-Forwarded-For (set by Caddy) or the socket."""
+    xff = request.headers.get("x-forwarded-for", "")
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _prune(ip: str, now: float) -> None:
+    entries = [t for t in _failures.get(ip, []) if now - t < LOCK_WINDOW]
+    if entries:
+        _failures[ip] = entries
+    else:
+        _failures.pop(ip, None)
+
+
+def is_locked(ip: str) -> bool:
+    _prune(ip, time.monotonic())
+    return len(_failures.get(ip, [])) >= MAX_FAILURES
+
+
+def note_failure(ip: str) -> None:
+    _failures.setdefault(ip, []).append(time.monotonic())
+
+
+def clear_failures(ip: str) -> None:
+    _failures.pop(ip, None)
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
