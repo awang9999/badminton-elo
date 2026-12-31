@@ -1,0 +1,150 @@
+# Badminton Elo Rankings — High-Level Design
+
+Small web app that ingests badminton match results from CSV, computes per-player Elo
+ratings, and serves a dashboard for searching players, comparing them, and viewing
+school-level aggregates (phase 2).
+
+## Scope
+
+- League scale: <= ~1000 matches per school season. All ratings are recomputed
+  from scratch on every data load (correct, simple, fast at this scale).
+- Categories: **singles**, **doubles**, **mixed_doubles** — each an independent
+  rating pool. Players are added automatically when they first appear in a CSV.
+- Composite rating: weighted average across categories the player has played.
+
+## Architecture
+
+```
+CSV files ──> ingest (parse/validate/normalize) ──> SQLite
+                                                      │
+              rating engine (recompute all) <─────────┘
+                    │
+                    v
+              FastAPI app ──> Jinja + HTMX + Chart.js dashboard
+```
+
+### Stack
+
+- Python 3, FastAPI, SQLite (stdlib `sqlite3` or SQLAlchemy — decide at impl time)
+- Parsing with stdlib `csv` (dataset is tiny; pandas not needed)
+- Frontend: Jinja2 templates + HTMX for interactivity + Chart.js for rating history
+- Deployment: runs with `uvicorn`; Dockerized for homelab later
+
+## Data model
+
+```sql
+CREATE TABLE players (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,            -- normalized (trim, case-folded for matching)
+  school TEXT NOT NULL,
+  UNIQUE (name, school)
+);
+
+CREATE TABLE matches (
+  id INTEGER PRIMARY KEY,
+  date TEXT NOT NULL,            -- ISO date
+  category TEXT NOT NULL CHECK (category IN ('singles','doubles','mixed_doubles')),
+  team1_p1 INTEGER NOT NULL REFERENCES players(id),
+  team1_p2 INTEGER REFERENCES players(id),  -- NULL for singles
+  team2_p1 INTEGER NOT NULL REFERENCES players(id),
+  team2_p2 INTEGER REFERENCES players(id),  -- NULL for singles
+  g1 TEXT NOT NULL,              -- e.g. "21-18"
+  g2 TEXT NOT NULL,
+  g3 TEXT,                       -- NULL if 2-0
+  winning_team INTEGER NOT NULL CHECK (winning_team IN (1, 2))
+);
+
+CREATE TABLE ratings (
+  player_id INTEGER NOT NULL REFERENCES players(id),
+  category TEXT NOT NULL,
+  rating REAL NOT NULL,
+  PRIMARY KEY (player_id, category)
+);
+```
+
+Team membership is explicit: team1 = (team1_p1, team1_p2), team2 = (team2_p1,
+team2_p2). This makes doubles head-to-head stats possible for free. Player
+schools are stored on the player record (for filtering/aggregates), not on the
+match — a match row does not repeat school columns.
+
+## CSV format
+
+Single CSV file, header row:
+
+```
+date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team
+2026-01-10,singles,Asha,,North,Bea,,South,21-18,21-19,,1
+2026-01-10,doubles,Cal,Dee,North,Eli,Fin,South,21-15,18-21,21-17,2
+```
+
+- `team1_player2` / `team2_player2` empty for singles; required for doubles and
+  mixed_doubles.
+- `team*_school` is informational (the pair's school) and may be blank; each
+  player's canonical school comes from the players table.
+- `winning_team` is `1` or `2`.
+- `game3` empty when a team wins 2-0.
+- Validation rules: valid ISO date, category in enum, scores match `^\d{1,2}-\d{1,2}$`
+  with a sane winner (badminton scoring: 21-point games, win by 2, cap at 30),
+  non-empty names, correct player count per category. Invalid rows are reported,
+  not silently dropped.
+
+## Rating engine
+
+- Starting rating: **1500** for a player's first match in each category.
+- K-factor: **32** (configurable constant).
+- Processing order: all matches sorted by date (stable, file order breaks ties).
+- Singles: standard Elo — expected score from rating difference, winner +K*(1-S),
+  loser -K*(1-S)... i.e. symmetric update.
+- Doubles/mixed: opposing team's expected score is computed from the two
+  opponents' **average** rating; both teammates update symmetrically against it.
+- Optional (flag as stretch): point-differential weighting, e.g. multiply K by
+  (1 + (points_won - points_lost)/100) capped at 1.5x.
+- Doubles head-to-head comes for free now that all four players are stored.
+- Composite: weighted average of the player's category ratings, placeholder
+  weights `{singles: 0.4, doubles: 0.3, mixed_doubles: 0.3}` (TBD with real
+  data), renormalized over categories the player has played. Weights live in
+  one config constant so they're trivial to change.
+- Rating history: engine stores per-match rating snapshots (table
+  `rating_history(player_id, category, date, rating)`) so the dashboard can chart it.
+
+## API / pages
+
+| Route | Purpose |
+|---|---|
+| `GET /` | Leaderboard: all players by selected rating (category toggle + composite), school filter |
+| `GET /players/search?q=` | Type-ahead search (HTMX partial) |
+| `GET /players/{id}` | Player page: per-category Elo cards, composite, rating history chart, W-L record, match list |
+| `GET /compare?a={id}&b={id}` | Side-by-side: rating history overlay, current gap, head-to-head if any |
+| `POST /ingest` (or CLI `python -m app.ingest path.csv`) | Upload/ingest CSV, recompute, report validation errors |
+| Phase 2: `GET /schools` | School aggregates: avg composite Elo, school rank, player counts |
+
+## Project layout
+
+```
+elo/
+  app/
+    main.py           # FastAPI app + routes
+    db.py             # schema + connection helpers
+    ingest.py         # CSV parsing + validation
+    ratings.py        # Elo engine + composite
+    templates/        # Jinja: base, leaderboard, player, compare, schools
+    static/           # htmx, chart.js (vendored), minimal css
+  data/               # sample CSVs
+  tests/
+  DESIGN.md
+```
+
+## Phase 2 (deferred)
+
+- School-level aggregates (avg composite Elo, school leaderboard).
+- Point-differential K weighting.
+- Docker/homelab deployment.
+- Multiple seasons / date-range filtering on the dashboard.
+
+## Decisions log
+
+- Single CSV file (not one per category). ✅
+- Doubles/mixed CSVs carry all four player names; outcome via `winning_team` 1|2. ✅
+- Composite weights: placeholder 0.4/0.3/0.3, revisit once real data exists. ✅
+- School aggregates deferred to phase 2. ✅
+- Stack: Python + FastAPI + SQLite + Jinja/HTMX/Chart.js. ✅
