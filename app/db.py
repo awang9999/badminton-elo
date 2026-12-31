@@ -10,8 +10,9 @@ CREATE TABLE IF NOT EXISTS players (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,
   school TEXT NOT NULL,
-  name_key TEXT NOT NULL UNIQUE,
-  school_key TEXT NOT NULL
+  name_key TEXT NOT NULL,
+  school_key TEXT NOT NULL,
+  UNIQUE (name_key, school_key)
 );
 
 CREATE TABLE IF NOT EXISTS matches (

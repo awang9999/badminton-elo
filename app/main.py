@@ -9,7 +9,9 @@ from fastapi.templating import Jinja2Templates
 from app.db import get_connection, init_db
 from app.ingest import ingest_csv, ingest_row
 from app.ingest import DATE_RE, ingest_auto
-from app.players import MergeError, find_player_by_name, merge_players, merge_preview
+from app.players import (
+    MergeError, find_players_by_name, merge_players, merge_preview,
+)
 from app.ratings import (
     COMPOSITE_WEIGHTS,
     K_FACTOR,
@@ -180,13 +182,23 @@ def player_page(request: Request, player_id: int, category: str = "", merged: st
 
 
 def _resolve_target(conn, raw: str):
-    """Resolve a merge target given as player id or name."""
+    """Resolve a merge target given as player id or name.
+
+    Raises MergeError when a name matches several players and the right one
+    can't be guessed (e.g. two players named Justin Li at different schools).
+    """
     raw = (raw or "").strip()
     if not raw:
         return None
     if raw.isdigit():
         return conn.execute("SELECT * FROM players WHERE id = ?", (int(raw),)).fetchone()
-    return find_player_by_name(conn, raw)
+    matches = find_players_by_name(conn, raw)
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        options = "; ".join(f"id {p['id']}: {p['name']} ({p['school']})" for p in matches)
+        raise MergeError(f"'{raw}' matches multiple players — pick one by id: {options}")
+    return None
 
 
 @app.get("/players/{player_id}/merge", response_class=HTMLResponse)
@@ -200,16 +212,21 @@ def merge_page(request: Request, player_id: int, target: str = ""):
         preview = None
         target_error = None
         if target:
-            tgt = _resolve_target(conn, target)
-            if not tgt:
-                target_error = f"No player found matching '{target}'"
-            elif tgt["id"] == player_id:
-                target_error = "Cannot merge a player into themselves"
-            else:
-                try:
-                    preview = merge_preview(conn, player_id, tgt["id"])
-                except MergeError as exc:
-                    target_error = str(exc)
+            tgt = None
+            try:
+                tgt = _resolve_target(conn, target)
+            except MergeError as exc:
+                target_error = str(exc)
+            if not target_error:
+                if not tgt:
+                    target_error = f"No player found matching '{target}'"
+                elif tgt["id"] == player_id:
+                    target_error = "Cannot merge a player into themselves"
+                else:
+                    try:
+                        preview = merge_preview(conn, player_id, tgt["id"])
+                    except MergeError as exc:
+                        target_error = str(exc)
     finally:
         conn.close()
     return _render(request, "merge.html", source=source, all_players=all_players,
@@ -218,17 +235,20 @@ def merge_page(request: Request, player_id: int, target: str = ""):
 
 @app.post("/players/{player_id}/merge")
 def merge_submit(request: Request, player_id: int, target: str = Form(...)):
+    from urllib.parse import quote
     conn = get_connection()
     try:
-        tgt = _resolve_target(conn, target)
+        try:
+            tgt = _resolve_target(conn, target)
+        except MergeError:
+            tgt = None  # the GET page re-resolves and shows the disambiguation error
         if not tgt or tgt["id"] == player_id:
             return RedirectResponse(
-                f"/players/{player_id}/merge?target={target}", status_code=303)
+                f"/players/{player_id}/merge?target={quote(target)}", status_code=303)
         result = merge_players(conn, player_id, tgt["id"])
         recompute_all(conn)
     finally:
         conn.close()
-    from urllib.parse import quote
     return RedirectResponse(
         f"/players/{tgt['id']}?merged={quote(result['source_name'])}", status_code=303)
 

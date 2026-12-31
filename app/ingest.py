@@ -54,11 +54,16 @@ def _field(row: dict, col: str) -> str:
 DUPLICATE_THRESHOLD = 0.85
 
 
-def _find_similar_players(conn, name_key: str, exclude_id: int | None = None) -> list[str]:
-    """Names of existing players similar to name_key (space-stripped comparison)."""
+def _find_similar_players(conn, name_key: str, school_key: str,
+                          exclude_id: int | None = None) -> list[str]:
+    """Names of existing players at the same school whose names are similar
+    to name_key (space-stripped comparison)."""
     stripped = name_key.replace(" ", "")
     similar = []
-    for row in conn.execute("SELECT id, name, school, name_key FROM players"):
+    for row in conn.execute(
+        "SELECT id, name, school, name_key FROM players WHERE school_key = ?",
+        (school_key,),
+    ):
         if row["id"] == exclude_id:
             continue
         other = row["name_key"].replace(" ", "")
@@ -152,20 +157,18 @@ def _validate_row(row: dict[str, str], line_no: int) -> list[str]:
 
 def _get_or_create_player(conn, name: str, school: str,
                           warnings: list[str] | None = None) -> tuple[int, bool]:
-    """Return (player_id, created). School is updated to the latest seen value."""
+    """Return (player_id, created). A player's identity is (name, school):
+    the same name at a different school is a different player."""
     name_key = normalize_name(name)
     school_key = school.strip().casefold()
     row = conn.execute(
-        "SELECT id FROM players WHERE name_key = ?", (name_key,)
+        "SELECT id FROM players WHERE name_key = ? AND school_key = ?",
+        (name_key, school_key),
     ).fetchone()
     if row:
-        conn.execute(
-            "UPDATE players SET school = ?, school_key = ? WHERE id = ?",
-            (school.strip(), school_key, row["id"]),
-        )
         return row["id"], False
     if warnings is not None:
-        similar = _find_similar_players(conn, name_key)
+        similar = _find_similar_players(conn, name_key, school_key)
         if similar:
             warnings.append(
                 f"created '{name.strip()}' — similar existing player(s): "

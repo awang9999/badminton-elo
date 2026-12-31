@@ -7,10 +7,20 @@ class MergeError(Exception):
     pass
 
 
-def find_player_by_name(conn, name: str):
+def find_players_by_name(conn, name: str) -> list:
+    """All players with this name — more than one when same-named players
+    exist at different schools (e.g. Justin Li of Westmoor vs SSF)."""
     return conn.execute(
-        "SELECT * FROM players WHERE name_key = ?", (normalize_name(name),)
-    ).fetchone()
+        "SELECT * FROM players WHERE name_key = ? ORDER BY school",
+        (normalize_name(name),),
+    ).fetchall()
+
+
+def find_player_by_name(conn, name: str):
+    """First match by name. Ambiguous when a name exists at multiple schools;
+    prefer find_players_by_name when disambiguation matters."""
+    matches = find_players_by_name(conn, name)
+    return matches[0] if matches else None
 
 
 def _player_matches(conn, pid: int) -> list:

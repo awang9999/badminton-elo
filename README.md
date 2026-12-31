@@ -119,8 +119,9 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 - `game*`: `winner-loser` per game (e.g. `21-18`); `game3` empty for 2–0 wins.
   All three game fields empty = result-only match (winner recorded, scores not reported)
 - `winning_team`: `1` or `2`
-- School columns are informational; a player's canonical school is stored on the
-  player record (latest value seen wins)
+- Players are identified by **name + school**: the same name at two different
+  schools is two players (e.g. Justin Li of Westmoor vs Justin Li of South San
+  Francisco). Spelling variants of one player are merged from the player page.
 
 ### Meets (team results)
 

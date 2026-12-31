@@ -36,8 +36,7 @@ def test_valid_sample(conn):
     assert rep.ok, rep.errors
     assert rep.rows_ingested == 6
     n_players = conn.execute("SELECT COUNT(*) FROM players").fetchone()[0]
-    assert n_players == 6  # 4 distinct names + Bea appears twice but same player
-    # names are unique across schools in this league
+    assert n_players == 6  # six distinct players, each at a single school
     assert rep.rows_read == 6
 
 
@@ -109,13 +108,23 @@ def test_idempotent_reingest(tmp_path, conn):
     assert n == 1
 
 
-def test_player_school_updated(tmp_path, conn):
+def test_player_identity_is_name_plus_school(tmp_path, conn):
+    # Same name at two schools = two different players.
     p = write_csv(tmp_path, [
-        ["2026-01-01", "boys_singles", "A", "", "Old School", "B", "", "S", "21-10", "21-10", "", "1"],
-        ["2026-02-01", "boys_singles", "A", "", "New School", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "Justin Li", "", "Westmoor", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-02-01", "boys_singles", "Justin Li", "", "South San Francisco", "B", "", "S", "21-10", "21-10", "", "1"],
     ])
     ingest_csv(conn, p)
-    school = conn.execute(
-        "SELECT school FROM players WHERE name_key = 'a'"
+    schools = [r["school"] for r in conn.execute(
+        "SELECT school FROM players WHERE name_key = 'justin li' ORDER BY school")]
+    assert schools == ["South San Francisco", "Westmoor"]
+
+    # Same name at the same school, differing only in case/spacing = one player.
+    p2 = write_csv(tmp_path, [
+        ["2026-03-01", "boys_singles", "  justin   LI ", "", "westmoor", "B", "", "S", "21-10", "21-10", "", "1"],
+    ], name="b.csv")
+    ingest_csv(conn, p2)
+    n = conn.execute(
+        "SELECT COUNT(*) FROM players WHERE name_key = 'justin li' AND school_key = 'westmoor'"
     ).fetchone()[0]
-    assert school == "New School"
+    assert n == 1

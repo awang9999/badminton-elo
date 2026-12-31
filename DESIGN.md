@@ -79,8 +79,8 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 
 - `team1_player2` / `team2_player2` empty for the singles events; required for
   the doubles events.
-- `team*_school` is informational (the pair's school) and may be blank; each
-  player's canonical school comes from the players table.
+- `team*_school` is the pair's school. A player's identity is (name, school),
+  so the same name at two schools is two different players.
 - `winning_team` is `1` or `2`.
 - `game3` empty when a team wins 2-0.
 - Validation rules: valid ISO date, category in enum, scores match `^\d{1,2}-\d{1,2}$`

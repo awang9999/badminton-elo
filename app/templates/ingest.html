@@ -7,7 +7,7 @@
   <h3 style="margin-top:0;">Manual entry</h3>
   <form id="matchForm" hx-post="/ingest/match" hx-target="#ingest-result">
     <datalist id="playerNames">
-      {% for p in players_json %}<option value="{{ p.name }}"></option>{% endfor %}
+      {% for p in players_json %}<option value="{{ p.name }}">{{ p.name }} ({{ p.school }})</option>{% endfor %}
     </datalist>
     <datalist id="schoolNames">
       {% for s in schools %}<option value="{{ s }}"></option>{% endfor %}
@@ -107,10 +107,11 @@
 
   // Auto-fill school when a known player name is entered/selected.
   function autofillSchool(playerInput, schoolInput) {
-    const match = knownPlayers.find(
+    const matches = knownPlayers.filter(
       p => p.name.toLowerCase() === playerInput.value.trim().toLowerCase()
     );
-    if (match && !schoolInput.value.trim()) schoolInput.value = match.school;
+    // Only autofill when the name is unambiguous (e.g. two Justin Li's).
+    if (matches.length === 1 && !schoolInput.value.trim()) schoolInput.value = matches[0].school;
   }
   const team1Player1 = document.querySelector('[name=team1_player1]');
   const team1School = document.querySelector('[name=team1_school]');
