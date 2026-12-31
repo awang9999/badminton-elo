@@ -1,7 +1,7 @@
 date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team
-2026-01-10,singles,Asha Verma,,North,Bea Okafor,,South,21-18,21-19,,1
-2026-01-10,singles,Bea Okafor,,South,Cal Reyes,,North,19-21,21-17,21-15,2
-2026-01-12,doubles,Cal Reyes,Dee Lin,North,Eli Novak,Fin Iyer,South,21-15,18-21,21-17,2
-2026-01-12,mixed_doubles,Asha Verma,Bea Okafor,South,Cal Reyes,Dee Lin,North,21-12,21-14,,1
-2026-01-17,singles,Asha Verma,,North,Cal Reyes,,North,21-10,17-21,22-20,1
-2026-01-17,doubles,Eli Novak,Fin Iyer,South,Asha Verma,Dee Lin,North,15-21,21-19,21-18,2
+2026-01-10,girls_singles,Asha Verma,,North,Bea Okafor,,South,21-18,21-19,,1
+2026-01-10,boys_singles,Cal Reyes,,North,Eli Novak,,South,19-21,21-17,21-15,2
+2026-01-12,boys_doubles,Cal Reyes,Dee Lin,North,Eli Novak,Fin Iyer,South,21-15,18-21,21-17,2
+2026-01-12,mixed_doubles,Asha Verma,Cal Reyes,South,Bea Okafor,Dee Lin,North,21-12,21-14,,1
+2026-01-17,girls_singles,Asha Verma,,North,Bea Okafor,,South,21-10,17-21,22-20,1
+2026-01-17,mixed_doubles,Eli Novak,Fin Iyer,South,Asha Verma,Dee Lin,North,15-21,21-19,21-18,2

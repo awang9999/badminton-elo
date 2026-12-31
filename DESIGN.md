@@ -8,8 +8,8 @@ school-level aggregates (phase 2).
 
 - League scale: <= ~1000 matches per school season. All ratings are recomputed
   from scratch on every data load (correct, simple, fast at this scale).
-- Categories: **singles**, **doubles**, **mixed_doubles** — each an independent
-  rating pool. Players are added automatically when they first appear in a CSV.
+- Categories (independent rating pools): **boys_singles**, **girls_singles**, **boys_doubles**, **girls_doubles**, **mixed_doubles**.
+  Players are added automatically when they first appear in a CSV.
 - Composite rating: weighted average across categories the player has played.
 
 ## Architecture
@@ -43,7 +43,7 @@ CREATE TABLE players (
 CREATE TABLE matches (
   id INTEGER PRIMARY KEY,
   date TEXT NOT NULL,            -- ISO date
-  category TEXT NOT NULL CHECK (category IN ('singles','doubles','mixed_doubles')),
+  category TEXT NOT NULL CHECK (category IN ('boys_singles','girls_singles','boys_doubles','girls_doubles','mixed_doubles')),
   team1_p1 INTEGER NOT NULL REFERENCES players(id),
   team1_p2 INTEGER REFERENCES players(id),  -- NULL for singles
   team2_p1 INTEGER NOT NULL REFERENCES players(id),
@@ -73,12 +73,12 @@ Single CSV file, header row:
 
 ```
 date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team
-2026-01-10,singles,Asha,,North,Bea,,South,21-18,21-19,,1
-2026-01-10,doubles,Cal,Dee,North,Eli,Fin,South,21-15,18-21,21-17,2
+2026-01-10,girls_singles,Asha Verma,,North,Bea Okafor,,South,21-18,21-19,,1
+2026-01-12,boys_doubles,Cal Reyes,Dee Lin,North,Eli Novak,Fin Iyer,South,21-15,18-21,21-17,2
 ```
 
-- `team1_player2` / `team2_player2` empty for singles; required for doubles and
-  mixed_doubles.
+- `team1_player2` / `team2_player2` empty for the singles events; required for
+  the doubles events.
 - `team*_school` is informational (the pair's school) and may be blank; each
   player's canonical school comes from the players table.
 - `winning_team` is `1` or `2`.
@@ -90,20 +90,19 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 
 ## Rating engine
 
-- Starting rating: **1500** for a player's first match in each category.
+- Starting rating: **1500** for a player's first match in each event.
 - K-factor: **32** (configurable constant).
 - Processing order: all matches sorted by date (stable, file order breaks ties).
-- Singles: standard Elo — expected score from rating difference, winner +K*(1-S),
-  loser -K*(1-S)... i.e. symmetric update.
-- Doubles/mixed: opposing team's expected score is computed from the two
+- Singles events: standard Elo — expected score from rating difference, symmetric update.
+- Doubles events: opposing team's expected score is computed from the two
   opponents' **average** rating; both teammates update symmetrically against it.
 - Optional (flag as stretch): point-differential weighting, e.g. multiply K by
   (1 + (points_won - points_lost)/100) capped at 1.5x.
 - Doubles head-to-head comes for free now that all four players are stored.
-- Composite: weighted average of the player's category ratings, placeholder
-  weights `{singles: 0.4, doubles: 0.3, mixed_doubles: 0.3}` (TBD with real
-  data), renormalized over categories the player has played. Weights live in
-  one config constant so they're trivial to change.
+- Composite: weighted average of the player's event ratings, placeholder
+  weights `{boys_singles: 0.2, girls_singles: 0.2, boys_doubles: 0.15,
+  girls_doubles: 0.15, mixed_doubles: 0.3}` (TBD with real data), renormalized
+  over events the player has played. Weights live in one config constant.
 - Rating history: engine stores per-match rating snapshots (table
   `rating_history(player_id, category, date, rating)`) so the dashboard can chart it.
 
@@ -111,7 +110,7 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 
 | Route | Purpose |
 |---|---|
-| `GET /` | Leaderboard: all players by selected rating (category toggle + composite), school filter |
+| `GET /` | Leaderboard: all players by selected rating (event toggle + composite), school filter |
 | `GET /players/search?q=` | Type-ahead search (HTMX partial) |
 | `GET /players/{id}` | Player page: per-category Elo cards, composite, rating history chart, W-L record, match list |
 | `GET /compare?a={id}&b={id}` | Side-by-side: rating history overlay, current gap, head-to-head if any |
@@ -145,6 +144,8 @@ elo/
 
 - Single CSV file (not one per category). ✅
 - Doubles/mixed CSVs carry all four player names; outcome via `winning_team` 1|2. ✅
-- Composite weights: placeholder 0.4/0.3/0.3, revisit once real data exists. ✅
+- Five separate events as independent rating pools: boys/girls singles and
+  doubles, plus mixed doubles (replaces the earlier singles/doubles/mixed split). ✅
+- Composite weights: placeholder 0.2/0.2/0.15/0.15/0.3, revisit once real data exists. ✅
 - School aggregates deferred to phase 2. ✅
 - Stack: Python + FastAPI + SQLite + Jinja/HTMX/Chart.js. ✅

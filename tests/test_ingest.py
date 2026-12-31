@@ -56,19 +56,19 @@ def test_missing_columns(tmp_path, conn):
 def test_invalid_rows_reported_and_good_rows_ingested(tmp_path, conn):
     p = write_csv(tmp_path, [
         # bad date
-        ["2026-13-40", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-13-40", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
         # bad category
         ["2026-01-01", "triples", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
         # equal score
-        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "21-21", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-21", "21-10", "", "1"],
         # win by less than 2 below cap
-        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "22-21", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "22-21", "21-10", "", "1"],
         # 30-cap valid (30-29)
-        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "30-29", "21-15", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "30-29", "21-15", "", "1"],
         # doubles missing second player
-        ["2026-01-01", "doubles", "A", "", "S", "B", "C", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_doubles", "A", "", "S", "B", "C", "S", "21-10", "21-10", "", "1"],
         # valid row
-        ["2026-01-02", "singles", "A", "", "S", "B", "", "S", "21-15", "21-18", "", "2"],
+        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-15", "21-18", "", "2"],
     ])
     rep = ingest_csv(conn, p)
     assert not rep.ok
@@ -78,7 +78,7 @@ def test_invalid_rows_reported_and_good_rows_ingested(tmp_path, conn):
 
 def test_idempotent_reingest(tmp_path, conn):
     p = write_csv(tmp_path, [
-        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
     ])
     ingest_csv(conn, p)
     ingest_csv(conn, p)
@@ -88,8 +88,8 @@ def test_idempotent_reingest(tmp_path, conn):
 
 def test_player_school_updated(tmp_path, conn):
     p = write_csv(tmp_path, [
-        ["2026-01-01", "singles", "A", "", "Old School", "B", "", "S", "21-10", "21-10", "", "1"],
-        ["2026-02-01", "singles", "A", "", "New School", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "Old School", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-02-01", "boys_singles", "A", "", "New School", "B", "", "S", "21-10", "21-10", "", "1"],
     ])
     ingest_csv(conn, p)
     school = conn.execute(

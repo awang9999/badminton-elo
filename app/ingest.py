@@ -8,7 +8,12 @@ from pathlib import Path
 
 from app.db import get_connection, init_db
 
-VALID_CATEGORIES = {"singles", "doubles", "mixed_doubles"}
+VALID_CATEGORIES = {
+    "boys_singles", "girls_singles",
+    "boys_doubles", "girls_doubles", "mixed_doubles",
+}
+SINGLES_EVENTS = {"boys_singles", "girls_singles"}
+DOUBLES_EVENTS = {"boys_doubles", "girls_doubles", "mixed_doubles"}
 REQUIRED_COLUMNS = [
     "date", "category",
     "team1_player1", "team1_player2", "team1_school",
@@ -102,16 +107,16 @@ def _validate_row(row: dict[str, str], line_no: int) -> list[str]:
     if not t1p1 or not t2p1:
         errors.append(f"{prefix} team1_player1 and team2_player1 are required")
 
-    if category in ("doubles", "mixed_doubles"):
+    if category in DOUBLES_EVENTS:
         if not t1p2:
             errors.append(f"{prefix} {category} requires team1_player2")
         if not t2p2:
             errors.append(f"{prefix} {category} requires team2_player2")
-    elif category == "singles":
+    elif category in SINGLES_EVENTS:
         if t1p2:
-            errors.append(f"{prefix} singles must not have team1_player2")
+            errors.append(f"{prefix} {category} must not have team1_player2")
         if t2p2:
-            errors.append(f"{prefix} singles must not have team2_player2")
+            errors.append(f"{prefix} {category} must not have team2_player2")
 
     return errors
 

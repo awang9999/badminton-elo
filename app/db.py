@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS players (
 CREATE TABLE IF NOT EXISTS matches (
   id INTEGER PRIMARY KEY,
   date TEXT NOT NULL,
-  category TEXT NOT NULL CHECK (category IN ('singles', 'doubles', 'mixed_doubles')),
+  category TEXT NOT NULL CHECK (category IN ('boys_singles', 'girls_singles', 'boys_doubles', 'girls_doubles', 'mixed_doubles')),
   team1_p1 INTEGER NOT NULL REFERENCES players(id),
   team1_p2 INTEGER REFERENCES players(id),
   team2_p1 INTEGER NOT NULL REFERENCES players(id),

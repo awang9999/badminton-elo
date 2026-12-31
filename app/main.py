@@ -18,7 +18,7 @@ from app.ratings import (
 
 app = FastAPI(title="Badminton Elo Rankings")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
-CATEGORIES = ["singles", "doubles", "mixed_doubles"]
+CATEGORIES = ["boys_singles", "girls_singles", "boys_doubles", "girls_doubles", "mixed_doubles"]
 
 
 @app.on_event("startup")

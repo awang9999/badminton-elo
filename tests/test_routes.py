@@ -24,7 +24,7 @@ def test_leaderboard_renders(client):
 
 
 def test_leaderboard_category_and_school_filter(client):
-    r = client.get("/?category=singles&school=North")
+    r = client.get("/?category=girls_singles&school=North")
     assert r.status_code == 200
     assert "Asha Verma" in r.text
     # Bea is South school; filtered out
@@ -69,13 +69,13 @@ def test_ingest_upload_valid(client, tmp_path):
     csv_content = (
         "date,category,team1_player1,team1_player2,team1_school,"
         "team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team\n"
-        "2026-02-01,singles,Zed Adams,,West,Yan Chen,,East,21-15,21-18,,1\n"
+        "2026-02-01,girls_singles,Zed Adams,,West,Yan Chen,,East,21-15,21-18,,1\n"
     )
     r = client.post("/ingest", files={"file": ("new.csv", csv_content, "text/csv")})
     assert r.status_code == 200
     assert "Ingested 1 of 1 rows" in r.text
     # new player shows on leaderboard
-    r = client.get("/?category=singles")
+    r = client.get("/?category=girls_singles")
     assert "Zed Adams" in r.text
 
 
@@ -83,7 +83,7 @@ def test_ingest_upload_invalid(client):
     csv_content = (
         "date,category,team1_player1,team1_player2,team1_school,"
         "team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team\n"
-        "not-a-date,singles,A,,S,B,,S,21-10,21-10,,1\n"
+        "not-a-date,girls_singles,A,,S,B,,S,21-10,21-10,,1\n"
     )
     r = client.post("/ingest", files={"file": ("bad.csv", csv_content, "text/csv")})
     assert r.status_code == 200
@@ -92,7 +92,7 @@ def test_ingest_upload_invalid(client):
 
 def test_manual_match_valid(client):
     r = client.post("/ingest/match", data={
-        "date": "2026-03-01", "category": "singles",
+        "date": "2026-03-01", "category": "boys_singles",
         "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
         "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
         "game1": "21-15", "game2": "21-17", "game3": "", "winning_team": "1",
@@ -107,7 +107,7 @@ def test_manual_match_valid(client):
 
 def test_manual_match_creates_new_players(client):
     r = client.post("/ingest/match", data={
-        "date": "2026-03-02", "category": "doubles",
+        "date": "2026-03-02", "category": "boys_doubles",
         "team1_player1": "New Person", "team1_player2": "Another Person", "team1_school": "West",
         "team2_player1": "Third Guy", "team2_player2": "", "team2_school": "East",
         "game1": "21-15", "game2": "21-18", "game3": "", "winning_team": "1",
@@ -120,7 +120,7 @@ def test_manual_match_creates_new_players(client):
 
 def test_manual_match_doubles_valid(client):
     r = client.post("/ingest/match", data={
-        "date": "2026-03-02", "category": "doubles",
+        "date": "2026-03-02", "category": "boys_doubles",
         "team1_player1": "New Person", "team1_player2": "Another Person", "team1_school": "West",
         "team2_player1": "Third Guy", "team2_player2": "Fourth Gal", "team2_school": "East",
         "game1": "21-15", "game2": "18-21", "game3": "21-19", "winning_team": "2",
@@ -149,7 +149,7 @@ def test_ingest_page_has_datalists(client):
 
 def test_manual_match_bad_score(client):
     r = client.post("/ingest/match", data={
-        "date": "2026-03-03", "category": "singles",
+        "date": "2026-03-03", "category": "boys_singles",
         "team1_player1": "A", "team1_player2": "", "team1_school": "S",
         "team2_player1": "B", "team2_player2": "", "team2_school": "S",
         "game1": "22-21", "game2": "21-10", "game3": "", "winning_team": "1",

@@ -7,8 +7,10 @@ from app.db import get_connection
 START_RATING = 1500.0
 K_FACTOR = 32.0
 COMPOSITE_WEIGHTS = {
-    "singles": 0.4,
-    "doubles": 0.3,
+    "boys_singles": 0.2,
+    "girls_singles": 0.2,
+    "boys_doubles": 0.15,
+    "girls_doubles": 0.15,
     "mixed_doubles": 0.3,
 }
 

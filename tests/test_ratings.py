@@ -49,12 +49,12 @@ def test_expected_score_symmetry():
 def test_singles_hand_computed(tmp_path, conn):
     # Equal ratings: winner gains K*0.5 = 16, loser loses 16.
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
     ])
     recompute_all(conn)
     ratings = get_ratings_by_player(conn)
-    a = [r for pid, r in ratings.items() if pid == 1][0]["singles"]
-    b = [r for pid, r in ratings.items() if pid == 2][0]["singles"]
+    a = [r for pid, r in ratings.items() if pid == 1][0]["boys_singles"]
+    b = [r for pid, r in ratings.items() if pid == 2][0]["boys_singles"]
     assert a == pytest.approx(1516.0)
     assert b == pytest.approx(1484.0)
 
@@ -62,13 +62,13 @@ def test_singles_hand_computed(tmp_path, conn):
 def test_singles_upset_bigger_gain(tmp_path, conn):
     # A wins twice. First win: +16 (even). Second win vs higher-rated B: smaller gain.
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
-        ["2026-01-02", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
     ])
     recompute_all(conn)
     ratings = get_ratings_by_player(conn)
-    a_rating = next(r["singles"] for pid, r in ratings.items() if pid == 1)
-    b_rating = next(r["singles"] for pid, r in ratings.items() if pid == 2)
+    a_rating = next(r["boys_singles"] for pid, r in ratings.items() if pid == 1)
+    b_rating = next(r["boys_singles"] for pid, r in ratings.items() if pid == 2)
     assert a_rating > 1500 + 16          # won both
     assert a_rating < 1500 + 32          # second gain smaller than first (opp rated up)
     assert a_rating > b_rating
@@ -77,13 +77,13 @@ def test_singles_upset_bigger_gain(tmp_path, conn):
 def test_doubles_symmetry(tmp_path, conn):
     # Both teams start at 1500: winners +16 each, losers -16 each.
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "doubles", "A", "B", "S", "C", "D", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_doubles", "A", "B", "S", "C", "D", "S", "21-10", "21-10", "", "1"],
     ])
     recompute_all(conn)
     ratings = get_ratings_by_player(conn)
     by_name = {}
     for pid, cats in ratings.items():
-        by_name[pid] = cats["doubles"]
+        by_name[pid] = cats["boys_doubles"]
     assert by_name[1] == pytest.approx(1516.0)  # A
     assert by_name[2] == pytest.approx(1516.0)  # B
     assert by_name[3] == pytest.approx(1484.0)  # C
@@ -92,8 +92,8 @@ def test_doubles_symmetry(tmp_path, conn):
 
 def test_history_snapshots(tmp_path, conn):
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
-        ["2026-01-02", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
     ])
     recompute_all(conn)
     rows = conn.execute(
@@ -105,22 +105,22 @@ def test_history_snapshots(tmp_path, conn):
 
 def test_composite_renormalization():
     # Only singles played -> composite equals singles rating (weight 1.0 after renorm).
-    assert composite_rating({"singles": 1600.0}) == pytest.approx(1600.0)
+    assert composite_rating({"boys_singles": 1600.0}) == pytest.approx(1600.0)
     # Two categories: weighted by renormalized weights.
-    comp = composite_rating({"singles": 1600.0, "doubles": 1400.0})
-    expected = (1600 * 0.4 + 1400 * 0.3) / 0.7
+    comp = composite_rating({"boys_singles": 1600.0, "boys_doubles": 1400.0})
+    expected = (1600 * 0.2 + 1400 * 0.15) / 0.35
     assert comp == pytest.approx(expected)
     assert composite_rating({}) is None
 
 
 def test_wl_records(tmp_path, conn):
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
-        ["2026-01-02", "singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "2"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "2"],
     ])
     wl = get_wl_records(conn)
-    assert wl[1]["singles"] == (1, 1)
-    assert wl[2]["singles"] == (1, 1)
+    assert wl[1]["boys_singles"] == (1, 1)
+    assert wl[2]["boys_singles"] == (1, 1)
 
 
 def test_sample_csv_deterministic(tmp_path, conn):
