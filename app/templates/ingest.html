@@ -84,7 +84,7 @@
     <li><strong>winning_team</strong>: <code>1</code> or <code>2</code></li>
     <li><strong>seed</strong> (optional): league lineup <code>1</code>/<code>2</code>/<code>3</code>; empty = unknown. Rating movement is weighted by seed: 1st full, 2nd two-thirds, 3rd one-third</li>
     <li><strong>tier</strong> (optional): invitational level <code>pals</code>/<code>ccs</code>/<code>norcal</code> (PALs = level 1, CCS = level 2, NorCal = level 3). A match is a league lineup (seed) or an invitational tier, not both</li>
-    <li>singles events: leave the <code>team*_player2</code> columns empty; doubles events: fill both</li>
+    <li>singles events: leave the <code>team*_player2</code> columns empty; doubles events: fill both — leave one empty only if that teammate was never reported (stored as missing, the match still counts)</li>
   </ul>
   <p class="muted" style="margin-bottom: 0.25rem;">Uploads are auto-detected by header. Two other formats are supported:</p>
   <ul class="muted" style="margin-top: 0; font-size: 0.9rem;">

@@ -124,9 +124,13 @@ def test_manual_match_creates_new_players(client):
         "game1": "21-15", "game2": "21-18", "game3": "", "winning_team": "1",
     })
     assert r.status_code == 200
-    # doubles requires team2_player2, so this should fail validation
-    assert "Match not saved" in r.text
-    assert "team2_player2" in r.text
+    # A doubles teammate left empty is allowed: saved with player2 missing.
+    assert "Match saved" in r.text
+    assert "Created 3 new player" in r.text
+    conn = db_module.get_connection()
+    p2 = conn.execute("SELECT team2_p2 FROM matches").fetchone()["team2_p2"]
+    conn.close()
+    assert p2 is None
 
 
 def test_manual_match_doubles_valid(client):

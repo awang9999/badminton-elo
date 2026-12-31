@@ -109,6 +109,18 @@ def test_match_stores_team_schools(tmp_path, conn):
     assert row["team1_school"] == "West" and row["team2_school"] == "East"
 
 
+def test_doubles_missing_player2_allowed(tmp_path, conn):
+    # A doubles teammate whose name was never reported: stored as missing,
+    # the match still counts.
+    p = write_csv(tmp_path, [
+        ["2026-01-01", "boys_doubles", "A", "B", "S", "C", "", "S", "21-10", "21-10", "", "1"],
+    ])
+    rep = ingest_csv(conn, p)
+    assert rep.ok, rep.errors
+    row = conn.execute("SELECT team1_p2, team2_p2 FROM matches").fetchone()
+    assert row["team1_p2"] is not None and row["team2_p2"] is None
+
+
 def test_seed_and_tier_mutually_exclusive(tmp_path, conn):
     header = HEADER + ["seed", "tier"]
     p = write_csv(tmp_path, [
@@ -139,15 +151,15 @@ def test_invalid_rows_reported_and_good_rows_ingested(tmp_path, conn):
         ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "22-21", "21-10", "", "1"],
         # 30-cap valid (30-29)
         ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "30-29", "21-15", "", "1"],
-        # doubles missing second player
+        # doubles missing second player — allowed now: stored as missing
         ["2026-01-01", "boys_doubles", "A", "", "S", "B", "C", "S", "21-10", "21-10", "", "1"],
         # valid row
         ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-15", "21-18", "", "2"],
     ])
     rep = ingest_csv(conn, p)
     assert not rep.ok
-    assert rep.rows_ingested == 2  # the 30-29 row and the final valid row
-    assert len(rep.errors) == 5
+    assert rep.rows_ingested == 3  # the 30-29 row, the short doubles row, the final valid row
+    assert len(rep.errors) == 4
 
 
 def test_result_only_match(tmp_path, conn):

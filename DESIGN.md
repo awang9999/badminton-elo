@@ -83,8 +83,10 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 2026-01-12,boys_doubles,Cal Reyes,Dee Lin,North,Eli Novak,Fin Iyer,South,21-15,18-21,21-17,2,2
 ```
 
-- `team1_player2` / `team2_player2` empty for the singles events; required for
-  the doubles events.
+- `team1_player2` / `team2_player2` empty for the singles events; for doubles
+  events a teammate may be left empty when their name was never reported
+  (stored as NULL — the match still counts; the engine's team-average path
+  handles a one-player team).
 - `team*_school` is the pair's school, stored on each match as reported.
   A player's identity is (name, school), so the same name at two schools is
   two different players; the per-match school keeps meet attribution stable

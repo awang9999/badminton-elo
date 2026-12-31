@@ -93,6 +93,24 @@ def test_seed_weighting_doubles(tmp_path, conn):
     assert ratings[4]["boys_doubles"] == pytest.approx(1500 - delta)
 
 
+def test_two_against_one_doubles(tmp_path, conn):
+    # Short-handed doubles team: the side of one is represented by that
+    # player's rating alone; both opponents update against the pair average.
+    write_and_ingest(tmp_path, conn, [
+        ["2026-01-01", "boys_doubles", "A", "B", "S", "C", "", "S", "21-10", "21-10", "", "1"],
+    ])
+    recompute_all(conn)
+    ratings = get_ratings_by_player(conn)
+    delta = 32 * 0.5  # equal ratings, no seed -> full weight
+    assert ratings[1]["boys_doubles"] == pytest.approx(1500 + delta)
+    assert ratings[2]["boys_doubles"] == pytest.approx(1500 + delta)
+    assert ratings[3]["boys_doubles"] == pytest.approx(1500 - delta)
+    wl = get_wl_records(conn)
+    assert wl[1]["boys_doubles"] == (1, 0)
+    assert wl[2]["boys_doubles"] == (1, 0)
+    assert wl[3]["boys_doubles"] == (0, 1)
+
+
 def test_seed_weight_helper():
     assert seed_weight(1) == 1.0
     assert seed_weight(2) == pytest.approx(2 / 3)

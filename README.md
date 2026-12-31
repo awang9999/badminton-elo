@@ -122,7 +122,9 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 
 - `date`: ISO `YYYY-MM-DD`
 - `category`: one of the five event names above
-- `team*_player2`: empty for singles events, required for doubles events
+- `team*_player2`: empty for singles events; for doubles events, leave one
+  empty only if that teammate was never reported (stored as missing — the
+  match still counts and the short team is rated against the pair average)
 - `game*`: `winner-loser` per game (e.g. `21-18`); `game3` empty for 2–0 wins.
   All three game fields empty = result-only match (winner recorded, scores not reported)
 - `winning_team`: `1` or `2`
