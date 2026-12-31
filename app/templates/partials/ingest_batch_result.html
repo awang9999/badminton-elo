@@ -7,6 +7,8 @@
     {% if players_created %} Created {{ players_created }} new player(s).{% endif %}
     {% if kind == 'matches' %}
       Ratings recomputed. <a href="/">View leaderboard</a>
+    {% elif kind == 'meets' %}
+      They show on the <a href="/meets">Meets page</a>.
     {% else %}
       They show on the player pages with their tournament source.
     {% endif %}

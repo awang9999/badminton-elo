@@ -155,6 +155,45 @@
 </div>
 
 <div class="card">
+  <h3 style="margin-top:0;">Record meets</h3>
+  <p class="muted" style="font-size: 0.9rem; margin-top: 0;">
+    Team results for one day — a league night often has several meets. Scores and
+    winner are optional; the winner must be one of the two schools.
+  </p>
+  <form id="meetBatchForm">
+    <div class="row-tools">
+      <label>Date<br><input type="date" id="meetBatchDate" required></label>
+      <button type="button" class="secondary-btn" id="addMeetBtn">+ Add meet</button>
+    </div>
+    <div style="overflow-x: auto;">
+      <table class="grid-table" id="meetGrid">
+        <thead>
+          <tr class="muted">
+            <th>#</th><th>Venue</th><th>School A</th><th>School B</th>
+            <th>Score A</th><th>Score B</th><th>Winner</th><th>Note</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="meetGridBody">
+          <tr>
+            <td class="row-num muted">1</td>
+            <td><input type="text" name="venue" autocomplete="off" placeholder="Venue"></td>
+            <td><input type="text" name="school_a" list="schoolNames" autocomplete="off" placeholder="School"></td>
+            <td><input type="text" name="school_b" list="schoolNames" autocomplete="off" placeholder="School"></td>
+            <td><input type="number" name="score_a" min="0" placeholder="pts"></td>
+            <td><input type="number" name="score_b" min="0" placeholder="pts"></td>
+            <td><select name="winner"><option value="">—</option></select></td>
+            <td><input type="text" name="note" autocomplete="off" placeholder="Note"></td>
+            <td><button type="button" class="remove-row" title="Remove this row">&times;</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <button class="primary" type="submit" style="margin-top: 0.75rem;">Save meets</button>
+  </form>
+  <div id="meet-result" style="margin-top: 1rem;"></div>
+</div>
+
+<div class="card">
   <h3 style="margin-top:0;">Or upload a CSV</h3>
   <p class="muted">Expected columns:</p>
   <code class="muted" style="font-size: 0.8rem;">date, category, team1_player1, team1_player2, team1_school,
@@ -191,6 +230,7 @@
   const knownPlayers = {{ players_json | tojson }};
   const matchBody = document.getElementById('matchGridBody');
   const placingBody = document.getElementById('placingGridBody');
+  const meetBody = document.getElementById('meetGridBody');
 
   function rowGet(tr, name) {
     const el = tr.querySelector('[name="' + name + '"]');
@@ -227,6 +267,7 @@
     if (data) Object.entries(data).forEach(([k, v]) => rowSet(tr, k, v));
     applyDoublesRule(tr);
     tbody.appendChild(tr);
+    syncIfMeet(tr);
     renumber(tbody);
     return tr;
   }
@@ -243,7 +284,7 @@
     if (matches.length === 1 && !schoolInput.value.trim()) schoolInput.value = matches[0].school;
   }
 
-  [matchBody, placingBody].forEach(tbody => {
+  [matchBody, placingBody, meetBody].forEach(tbody => {
     tbody.addEventListener('change', e => {
       if (e.target.name === 'category') applyDoublesRule(e.target.closest('tr'));
       if (['team1_player1', 'team2_player1', 'player1'].includes(e.target.name)) autofillSchool(e.target);
@@ -253,12 +294,48 @@
       const tr = e.target.closest('tr');
       if (tbody.querySelectorAll('tr').length > 1) tr.remove();
       else resetRow(tr);  // always keep one row on the page
+      syncIfMeet(tr);
       renumber(tbody);
     });
   });
 
+  // Meet rows: winner options follow the row's two schools (the winner must
+  // be one of them, so the select keeps entry valid by construction).
+  function syncWinner(tr) {
+    const sel = tr.querySelector('[name=winner]');
+    if (!sel) return;
+    const current = sel.value;
+    const schools = [rowGet(tr, 'school_a').trim(), rowGet(tr, 'school_b').trim()]
+      .filter(Boolean);
+    const unique = [];
+    for (const s of schools) {
+      if (!unique.some(u => u.toLowerCase() === s.toLowerCase())) unique.push(s);
+    }
+    sel.innerHTML = '';
+    const blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = '—';
+    sel.appendChild(blank);
+    for (const s of unique) {
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      sel.appendChild(opt);
+    }
+    if (unique.some(u => u === current)) sel.value = current;
+  }
+  function syncIfMeet(tr) {
+    if (tr.closest('tbody') === meetBody) syncWinner(tr);
+  }
+  meetBody.addEventListener('input', e => {
+    if (e.target.name === 'school_a' || e.target.name === 'school_b') {
+      syncWinner(e.target.closest('tr'));
+    }
+  });
+
   document.getElementById('addMatchBtn').addEventListener('click', () => addRow(matchBody));
   document.getElementById('addPlacingBtn').addEventListener('click', () => addRow(placingBody));
+  document.getElementById('addMeetBtn').addEventListener('click', () => addRow(meetBody));
 
   // Paste CSV/TSV lines into the match grid for review before saving.
   document.getElementById('pasteParseBtn').addEventListener('click', () => {
@@ -285,7 +362,7 @@
   });
 
   // Collect filled rows (blank rows are skipped, original row numbers kept).
-  function collectRows(tbody, fields) {
+  function collectRows(tbody, fields, skip) {
     const rows = [];
     Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => {
       const data = { row: i + 1 };
@@ -293,7 +370,7 @@
       for (const f of fields) {
         const v = rowGet(tr, f).trim();
         data[f] = v;
-        if (v && !['category', 'winning_team', 'context', 'placement'].includes(f)) started = true;
+        if (v && !skip.includes(f)) started = true;
       }
       if (started) rows.push(data);
     });
@@ -317,13 +394,14 @@
     'team2_player1', 'team2_player2', 'team2_school', 'game1', 'game2', 'game3',
     'winning_team', 'context'];
   const PLACING_FIELDS = ['category', 'school', 'player1', 'player2', 'placement'];
+  const MEET_FIELDS = ['venue', 'school_a', 'school_b', 'score_a', 'score_b', 'winner', 'note'];
 
   document.getElementById('matchBatchForm').addEventListener('submit', async e => {
     e.preventDefault();
     const button = e.submitter || e.target.querySelector('button.primary');
     await postBatch('/ingest/matches', {
       date: document.getElementById('matchBatchDate').value,
-      rows: collectRows(matchBody, MATCH_FIELDS),
+      rows: collectRows(matchBody, MATCH_FIELDS, ['category', 'winning_team', 'context']),
     }, 'ingest-result', button);
   });
   document.getElementById('placingBatchForm').addEventListener('submit', async e => {
@@ -331,14 +409,24 @@
     const button = e.submitter || e.target.querySelector('button.primary');
     await postBatch('/ingest/placings', {
       date: document.getElementById('placingBatchDate').value,
-      rows: collectRows(placingBody, PLACING_FIELDS),
+      rows: collectRows(placingBody, PLACING_FIELDS, ['category']),
     }, 'placing-result', button);
+  });
+  document.getElementById('meetBatchForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const button = e.submitter || e.target.querySelector('button.primary');
+    await postBatch('/ingest/meets', {
+      date: document.getElementById('meetBatchDate').value,
+      rows: collectRows(meetBody, MEET_FIELDS, []),
+    }, 'meet-result', button);
   });
 
   // Initial state: first rows follow the doubles rule and are numbered.
   applyDoublesRule(matchBody.querySelector('tr'));
   applyDoublesRule(placingBody.querySelector('tr'));
+  syncIfMeet(meetBody.querySelector('tr'));
   renumber(matchBody);
   renumber(placingBody);
+  renumber(meetBody);
 </script>
 {% endblock %}

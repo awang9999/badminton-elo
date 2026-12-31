@@ -125,6 +125,30 @@ def test_ingest_placings_batch(client):
     assert "Row 2: girls_doubles requires player2" in r.text
 
 
+def test_ingest_page_meets_card(client):
+    r = client.get("/ingest")
+    assert 'id="meetBatchForm"' in r.text
+    assert 'id="meetGridBody"' in r.text
+
+
+def test_ingest_meets_batch(client):
+    r = client.post("/ingest/meets", json={
+        "date": "2026-08-04",
+        "rows": [
+            {"row": 1, "venue": "North HS", "school_a": "North", "school_b": "South",
+             "score_a": "6", "score_b": "4", "winner": "North", "note": ""},
+            {"row": 2, "venue": "", "school_a": "North", "school_b": "South",
+             "score_a": "", "score_b": "", "winner": "East", "note": ""},
+        ],
+    })
+    assert "Saved 1 of 2 meets." in r.text
+    # Winner must be one of the two schools (Jinja escapes the quotes).
+    assert "is not one of the two schools" in r.text
+    # The saved meet shows on the meets page.
+    page = client.get("/meets")
+    assert "6–4" in page.text
+
+
 def test_ingest_batch_bad_date(client):
     # (Jinja escapes the quotes in the message, so assert on the quote-free part.)
     r = client.post("/ingest/matches", json={"date": "nope", "rows": []})

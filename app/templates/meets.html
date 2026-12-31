@@ -44,29 +44,7 @@
     {% endfor %}
   </table>
   {% else %}
-  <p class="muted">No meets recorded yet. Record one below, or upload a meets CSV (columns: date, venue, school_a, school_b, score_a, score_b, winner, note) via <a href="/ingest">Ingest</a>.</p>
+  <p class="muted">No meets recorded yet. Record one on the <a href="/ingest">Ingest page</a>, or upload a meets CSV (columns: date, venue, school_a, school_b, score_a, score_b, winner, note) there.</p>
   {% endif %}
-</div>
-
-<div class="card">
-  <h3 style="margin-top:0;">Record a meet</h3>
-  <form method="post" action="/meets">
-    <datalist id="meetSchools">
-      {% for s in schools %}<option value="{{ s }}"></option>{% endfor %}
-    </datalist>
-    <div class="grid" style="margin-bottom: 0.6rem;">
-      <label>Date<br><input type="date" name="date" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Venue<br><input type="text" name="venue" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>School A<br><input type="text" name="school_a" list="meetSchools" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>School B<br><input type="text" name="school_b" list="meetSchools" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-    </div>
-    <div class="grid" style="margin-bottom: 0.6rem;">
-      <label>Score A<br><input type="number" name="score_a" min="0" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Score B<br><input type="number" name="score_b" min="0" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Winner<br><input type="text" name="winner" list="meetSchools" placeholder="school name" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Note<br><input type="text" name="note" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-    </div>
-    <button class="primary" type="submit">Save meet</button>
-  </form>
 </div>
 {% endblock %}

@@ -901,6 +901,66 @@ async def ingest_placings_batch(request: Request):
                    players_created=players_created, failures=failures, notes=[])
 
 
+@app.post("/ingest/meets", response_class=HTMLResponse)
+async def ingest_meets_batch(request: Request):
+    """Batch meet entry from the ingest grid: one date, many rows.
+
+    Meets don't affect ratings, so no recompute — just validate each row with
+    the shared validate_meet_row and insert.
+    """
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    date = str(payload.get("date") or "").strip()
+    items = payload.get("rows") or []
+    if not isinstance(items, list):
+        items = []
+
+    failures: list[str] = []
+    saved = 0
+    if not DATE_RE.match(date):
+        failures.append(f"batch date '{date}' is invalid (expected YYYY-MM-DD)")
+    else:
+        conn = get_connection()
+        try:
+            init_db(conn)
+            for i, item in enumerate(items):
+                row_num = (item.get("row") if isinstance(item, dict) else None) or (i + 1)
+                if not isinstance(item, dict):
+                    failures.append(f"Row {row_num}: invalid row data")
+                    continue
+                row = {
+                    "date": date,
+                    "venue": str(item.get("venue") or ""),
+                    "school_a": str(item.get("school_a") or ""),
+                    "school_b": str(item.get("school_b") or ""),
+                    "score_a": str(item.get("score_a") or ""),
+                    "score_b": str(item.get("score_b") or ""),
+                    "winner": str(item.get("winner") or ""),
+                    "note": str(item.get("note") or ""),
+                }
+                errors, cleaned = validate_meet_row(row, f"Row {row_num}:")
+                if errors:
+                    failures.extend(errors)
+                    continue
+                conn.execute(
+                    """INSERT INTO meets
+                       (date, venue, school_a, school_b, score_a, score_b, winner, note, source_file)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual form')""",
+                    (cleaned["date"], cleaned["venue"], cleaned["school_a"],
+                     cleaned["school_b"], cleaned["score_a"], cleaned["score_b"],
+                     cleaned["winner"], cleaned["note"]),
+                )
+                saved += 1
+            conn.commit()
+        finally:
+            conn.close()
+    return _render(request, "partials/ingest_batch_result.html",
+                   kind="meets", noun="meets", total=len(items), saved=saved,
+                   players_created=0, failures=failures, notes=[])
+
+
 @app.get("/how-it-works", response_class=HTMLResponse)
 def how_it_works(request: Request):
     examples = [

@@ -15,9 +15,10 @@ a dashboard for leaderboards, player pages, and head-to-head comparisons.
   each match row records its `source_file`. Re-uploading the same file *replaces*
   that file's previously ingested rows (idempotent), so corrections are just
   "fix the CSV, re-upload".
-- **Manual entry**: the ingest page uses batch grids — enter every match (or
-  placing) from one day, or paste CSV/TSV lines straight into the grid, review
-  them, and save the whole batch at once (ratings recompute once per batch).
+- **Manual entry**: the ingest page uses batch grids — enter every match,
+  placing, or meet from one day, or paste CSV/TSV lines straight into the
+  match grid, review them, and save the whole batch at once (ratings recompute
+  once per batch).
   Entries are tagged `source_file = "manual form"` and are never touched by
   CSV re-ingestion. Result-only matches are supported (all game fields empty),
   and the batch report says which league meet each saved match belongs to
