@@ -1,9 +1,16 @@
 {% if report.ok %}
   <div class="card" style="border-color: var(--accent);">
     {% if report.source_file == "manual form" %}
-      <strong class="win">Match saved.</strong>
-      {% if report.players_created %}Created {{ report.players_created }} new player(s). {% endif %}
-      Ratings recomputed. <a href="/">View leaderboard</a>
+      {% if report.kind == 'placings' %}
+        <strong class="win">Placing recorded.</strong>
+        {% if report.players_created %}Created {{ report.players_created }} new player(s). {% endif %}
+        It shows on the player page with its tournament source.
+      {% else %}
+        <strong class="win">Match saved.</strong>
+        {% if report.players_created %}Created {{ report.players_created }} new player(s). {% endif %}
+        Ratings recomputed. <a href="/">View leaderboard</a>
+      {% endif %}
+      {% if meet_note %}<p style="margin: 0.5rem 0 0;">{{ meet_note }}</p>{% endif %}
     {% else %}
       {% set noun = {'matches': 'rows', 'meets': 'meets', 'placings': 'placings'}[report.kind] %}
       <strong class="win">Ingested {{ report.rows_ingested }} of {{ report.rows_read }} {{ noun }}</strong>
@@ -28,7 +35,8 @@
 {% else %}
   <div class="card">
     {% if report.source_file == "manual form" %}
-      <strong>Match not saved.</strong> Please fix:
+      {% if report.kind == 'placings' %}<strong>Placing not recorded.</strong>{% else %}<strong>Match not saved.</strong>{% endif %}
+      Please fix:
     {% else %}
       <strong>{{ report.rows_ingested }} of {{ report.rows_read }} rows ingested.</strong>
       {{ report.errors|length }} validation error(s):

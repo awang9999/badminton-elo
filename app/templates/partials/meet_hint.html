@@ -1,0 +1,5 @@
+{% if meet %}
+  <span class="win">Meet: {{ meet.school_a }} vs {{ meet.school_b }} ({{ date }})</span>
+{% else %}
+  <span class="muted">No meet recorded for {{ date }}, {{ school_a }} vs {{ school_b }} yet — the match will show source "League" until you record it on the Meets page.</span>
+{% endif %}

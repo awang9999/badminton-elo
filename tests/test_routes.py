@@ -54,6 +54,88 @@ def test_leaderboard_composite_shows_aggregated_wl(client):
     assert "4–0" not in r2.text
 
 
+def test_ingest_match_meet_linking(client):
+    # League matches report which meet they belong to.
+    client.post("/meets", data={
+        "date": "2026-07-01", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "North", "note": "",
+    }, follow_redirects=True)
+    r = client.post("/ingest/match", data={
+        "date": "2026-07-01", "category": "girls_singles",
+        "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
+        "game1": "21-13", "game2": "21-14", "game3": "", "winning_team": "1",
+    })
+    assert "Linked to meet: North vs South" in r.text
+    # No meet recorded for the date -> nudge to record one.
+    r = client.post("/ingest/match", data={
+        "date": "2026-07-09", "category": "girls_singles",
+        "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
+        "game1": "21-13", "game2": "21-14", "game3": "", "winning_team": "1",
+    })
+    assert "No meet recorded" in r.text
+    # Tier matches are invitationals — no league-meet note.
+    r = client.post("/ingest/match", data={
+        "date": "2026-07-10", "category": "girls_singles",
+        "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
+        "game1": "21-13", "game2": "21-14", "game3": "", "winning_team": "1",
+        "context": "pals",
+    })
+    assert "Linked to meet" not in r.text
+    assert "No meet recorded" not in r.text
+
+
+def test_ingest_match_result_only(client):
+    # All game fields empty -> result-only match saves without scores.
+    r = client.post("/ingest/match", data={
+        "date": "2026-07-11", "category": "girls_singles",
+        "team1_player1": "Asha Verma", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Bea Okafor", "team2_player2": "", "team2_school": "South",
+        "game1": "", "game2": "", "game3": "", "winning_team": "1",
+    })
+    assert "Match saved." in r.text
+
+
+def test_ingest_placing_form(client):
+    r = client.post("/ingest/placing", data={
+        "date": "2026-07-03", "category": "girls_singles", "school": "North",
+        "player1": "Asha Verma", "player2": "", "placement": "1",
+    })
+    assert "Placing recorded." in r.text
+    # Doubles placings require the teammate.
+    r = client.post("/ingest/placing", data={
+        "date": "2026-07-03", "category": "girls_doubles", "school": "North",
+        "player1": "Asha Verma", "player2": "", "placement": "1",
+    })
+    assert "requires player2" in r.text
+    # The valid placing shows on the player page.
+    conn = db_module.get_connection()
+    asha = conn.execute("SELECT id FROM players WHERE name='Asha Verma'").fetchone()["id"]
+    conn.close()
+    r = client.get(f"/players/{asha}")
+    assert "Tournament placings (1)" in r.text
+
+
+def test_meet_hint_endpoint(client):
+    client.post("/meets", data={
+        "date": "2026-07-01", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "North", "note": "",
+    }, follow_redirects=True)
+    r = client.get("/ingest/meet-hint", params={
+        "date": "2026-07-01", "school_a": "North", "school_b": "South"})
+    assert "Meet: North vs South" in r.text
+    r = client.get("/ingest/meet-hint", params={
+        "date": "2026-07-02", "school_a": "North", "school_b": "South"})
+    assert "No meet recorded" in r.text
+    # Tier context: no league-meet hint.
+    r = client.get("/ingest/meet-hint", params={
+        "date": "2026-07-01", "school_a": "North", "school_b": "South",
+        "context": "pals"})
+    assert r.text == ""
+
+
 def test_player_page_match_source(client):
     # League match inside a recorded meet -> meet identity; tier match -> tier name.
     r = client.post("/meets", data={

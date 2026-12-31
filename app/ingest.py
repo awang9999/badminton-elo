@@ -463,6 +463,61 @@ def ingest_placings_csv(conn, path: Path | str, replace_source: bool = True) -> 
     return report
 
 
+def ingest_placing_row(
+    conn,
+    date: str, category: str, school: str,
+    player1: str, player2: str, placement_raw: str,
+    source_file: str = "manual form",
+) -> IngestReport:
+    """Validate and insert a single tournament placing (web-form entry).
+
+    Mirrors the per-row rules of ingest_placings_csv — keep both in sync.
+    """
+    report = IngestReport(source_file=source_file, kind="placings")
+    report.rows_read = 1
+    errors = _validate_date(date, "placing")
+
+    if category not in VALID_CATEGORIES:
+        errors.append(f"invalid category '{category}'")
+    if not player1.strip():
+        errors.append("player1 is required")
+    if category in DOUBLES_EVENTS and not player2.strip():
+        errors.append(f"{category} requires player2")
+    if category in SINGLES_EVENTS and player2.strip():
+        errors.append(f"{category} must not have player2")
+
+    placement = 0
+    try:
+        placement = int(placement_raw)
+        if placement < 1:
+            errors.append("placement must be >= 1")
+            placement = 0
+    except ValueError:
+        errors.append(f"placement '{placement_raw}' is not a number")
+
+    if errors:
+        report.errors = errors
+        return report
+
+    p1, c1 = _get_or_create_player(conn, player1.strip(), school,
+                                   warnings=report.warnings)
+    p2, c2 = None, False
+    if player2.strip():
+        p2, c2 = _get_or_create_player(conn, player2.strip(), school,
+                                       warnings=report.warnings)
+    report.players_created = int(c1) + int(c2)
+
+    conn.execute(
+        """INSERT INTO placings
+           (date, category, school, player1_id, player2_id, placement, source_file)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (date, category, school.strip() or None, p1, p2, placement, source_file),
+    )
+    conn.commit()
+    report.rows_ingested = 1
+    return report
+
+
 def ingest_auto(conn, path: Path | str) -> IngestReport:
     """Ingest a CSV, detecting its kind (matches / meets / placings) from the header."""
     path = Path(path)

@@ -7,7 +7,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app.db import get_connection, init_db
-from app.ingest import ingest_csv, ingest_row, validate_meet_row
+from app.ingest import ingest_csv, ingest_placing_row, ingest_row, validate_meet_row
 from app.ingest import DATE_RE, ingest_auto
 from app.players import (
     MergeError, find_players_by_name, merge_players, merge_preview,
@@ -675,8 +675,8 @@ async def ingest_match(
     team2_player1: str = Form(...),
     team2_player2: str = Form(""),
     team2_school: str = Form(""),
-    game1: str = Form(...),
-    game2: str = Form(...),
+    game1: str = Form(""),
+    game2: str = Form(""),
     game3: str = Form(""),
     winning_team: str = Form(...),
     context: str = Form(""),
@@ -695,11 +695,76 @@ async def ingest_match(
         "tier": context if context in ("pals", "ccs", "norcal") else "",
     }
     conn = get_connection()
+    meet_note = ""
     try:
         init_db(conn)
         report, inserted = ingest_row(conn, row, "manual form", label="match")
         if inserted:
             recompute_all(conn)
+        # League matches belong to a meet: report which one (meets link by
+        # date + school pair). Tier matches are invitationals — no meet.
+        if inserted and not row["tier"]:
+            meet = None
+            if team1_school.strip() and team2_school.strip():
+                meet = conn.execute(
+                    """SELECT school_a, school_b FROM meets WHERE date = ?
+                       AND ((school_a = ? AND school_b = ?)
+                         OR (school_a = ? AND school_b = ?))""",
+                    (date, team1_school, team2_school,
+                     team2_school, team1_school)).fetchone()
+            if meet:
+                meet_note = (f"Linked to meet: {meet['school_a']} vs "
+                             f"{meet['school_b']} ({date}).")
+            elif team1_school.strip() and team2_school.strip():
+                meet_note = (f"No meet recorded for {date}, {team1_school} vs "
+                             f"{team2_school} — record it on the Meets page so "
+                             f"this match shows its source.")
+    finally:
+        conn.close()
+    return _render(request, "partials/ingest_result.html", report=report,
+                   meet_note=meet_note)
+
+
+@app.get("/ingest/meet-hint", response_class=HTMLResponse)
+def meet_hint(
+    request: Request,
+    date: str = "", school_a: str = "", school_b: str = "", context: str = "",
+):
+    """Live hint on the match form: which meet a league match belongs to."""
+    context = (context or "").strip().casefold()
+    if context in ("pals", "ccs", "norcal"):
+        return HTMLResponse("")  # invitational — no league meet
+    if not (date.strip() and school_a.strip() and school_b.strip()):
+        return HTMLResponse("")
+    conn = get_connection()
+    try:
+        meet = conn.execute(
+            """SELECT school_a, school_b FROM meets WHERE date = ?
+               AND ((school_a = ? AND school_b = ?)
+                 OR (school_a = ? AND school_b = ?))""",
+            (date, school_a, school_b, school_b, school_a)).fetchone()
+    finally:
+        conn.close()
+    return _render(request, "partials/meet_hint.html",
+                   meet=dict(meet) if meet else None,
+                   date=date, school_a=school_a, school_b=school_b)
+
+
+@app.post("/ingest/placing", response_class=HTMLResponse)
+async def ingest_placing(
+    request: Request,
+    date: str = Form(...),
+    category: str = Form(...),
+    school: str = Form(""),
+    player1: str = Form(...),
+    player2: str = Form(""),
+    placement: str = Form(...),
+):
+    conn = get_connection()
+    try:
+        init_db(conn)
+        report = ingest_placing_row(conn, date, category, school,
+                                    player1, player2, placement)
     finally:
         conn.close()
     return _render(request, "partials/ingest_result.html", report=report)
