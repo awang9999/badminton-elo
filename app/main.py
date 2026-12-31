@@ -101,7 +101,13 @@ def _leaderboard_rows(conn, category: str, school: str | None,
             rating = cats.get(category)
             if rating is None:
                 continue
-        record = wl.get(p["id"], {}).get(category) if category != "composite" else None
+        if category == "composite":
+            # Aggregate W-L across every category the player has recorded.
+            recs = wl.get(p["id"], {})
+            record = (sum(v[0] for v in recs.values()),
+                      sum(v[1] for v in recs.values())) if recs else None
+        else:
+            record = wl.get(p["id"], {}).get(category)
         rows.append({
             "id": p["id"], "name": p["name"], "school": p["school"],
             "rating": round(rating, 1), "wl": record,

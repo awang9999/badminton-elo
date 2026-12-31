@@ -42,6 +42,18 @@ def test_leaderboard_category_and_school_filter(client):
     assert "Bea Okafor" not in r.text
 
 
+def test_leaderboard_composite_shows_aggregated_wl(client):
+    # Asha Verma: 2-0 in girls_singles + 2-0 in mixed_doubles -> 4-0 overall.
+    r = client.get("/?category=composite")
+    assert r.status_code == 200
+    assert "4–0" in r.text        # her aggregate across categories
+    assert "2–0" not in r.text    # per-category records don't leak in
+    # Event tabs keep the per-category record instead.
+    r2 = client.get("/?category=girls_singles")
+    assert "2–0" in r2.text       # Asha's girls_singles record
+    assert "4–0" not in r2.text
+
+
 def test_player_page_scores_from_viewed_perspective(client):
     # Bea Okafor wins 2-1; stored match-winner perspective: 21-19, 15-21, 21-13
     r = client.post("/ingest/match", data={
