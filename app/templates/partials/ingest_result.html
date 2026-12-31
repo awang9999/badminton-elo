@@ -9,6 +9,13 @@
       from {{ report.source_file }}. Created {{ report.players_created }} new player(s).
       Ratings recomputed. <a href="/">View leaderboard</a>
     {% endif %}
+    {% if report.warnings %}
+      <p style="margin-bottom:0.25rem;"><strong>Possible duplicates:</strong></p>
+      <ul class="muted" style="margin-top:0;">
+        {% for w in report.warnings %}<li>{{ w }}</li>{% endfor %}
+      </ul>
+      <p class="muted" style="margin-bottom:0;">If any are the same person, merge them from the player page.</p>
+    {% endif %}
   </div>
 {% else %}
   <div class="card">

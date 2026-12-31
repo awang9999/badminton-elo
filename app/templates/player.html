@@ -1,7 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ player.name }} — Badminton Elo{% endblock %}
 {% block content %}
-<h1>{{ player.name}} <span class="pill">{{ player.school }}</span></h1>
+<h1>{{ player.name }} <span class="pill">{{ player.school }}</span>
+  <a href="/players/{{ player.id }}/merge" style="font-size:0.9rem; font-weight:400;" class="muted">merge…</a>
+</h1>
+
+{% if merged %}
+<div class="card" style="border-color: var(--accent);">
+  <strong class="win">Merged '{{ merged }}' into this profile.</strong> Matches and ratings were combined.
+</div>
+{% endif %}
 
 <div class="card">
   <div class="grid">

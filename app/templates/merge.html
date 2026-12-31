@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Merge {{ source.name }} — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Merge Players</h1>
+
+<div class="card">
+  <h3 style="margin-top:0;">Source player (will be deleted)</h3>
+  <p>
+    <strong>{{ source.name }}</strong> <span class="pill">{{ source.school }}</span>
+    {% if preview %}<span class="muted">— {{ preview.source_matches }} match(es)</span>{% endif %}
+  </p>
+</div>
+
+{% if target_error %}
+<div class="card error-list">{{ target_error }}</div>
+{% endif %}
+
+{% if not preview %}
+<div class="card">
+  <form method="get" action="/players/{{ source.id }}/merge">
+    <label>Merge into (type a name or player id):</label><br>
+    <input type="text" name="target" list="mergeTargets" required autofocus
+           style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px; margin:0.5rem 0;">
+    <datalist id="mergeTargets">
+      {% for p in all_players %}
+        {% if p.id != source.id %}
+          <option value="{{ p.id }}">{{ p.name }} ({{ p.school }})</option>
+        {% endif %}
+      {% endfor %}
+    </datalist>
+    <button class="primary" type="submit">Preview merge</button>
+    <a href="/players/{{ source.id }}" style="margin-left:0.75rem;">Cancel</a>
+  </form>
+</div>
+{% else %}
+<div class="card">
+  <h3 style="margin-top:0;">Target player (will keep all matches)</h3>
+  <p>
+    <strong>{{ preview.target.name }}</strong> <span class="pill">{{ preview.target.school }}</span>
+    <span class="muted">— {{ preview.target_matches }} match(es)</span>
+  </p>
+</div>
+
+{% if preview.degenerate %}
+<div class="card" style="border-color:#b3452f;">
+  <strong style="color:#b3452f;">Warning: {{ preview.degenerate|length }} match(es) involve both players.</strong>
+  <p class="muted">After merging, these become self-play and will be skipped by the rating engine.
+  Review them — you may want to delete or fix them afterwards:</p>
+  <ul>
+    {% for d in preview.degenerate %}
+      <li>{{ d.date }} — {{ d.category.replace('_', ' ') }}: {{ d.teams }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card">
+  <p>
+    Merging moves all <strong>{{ preview.source_matches }}</strong> match(es) from
+    {{ source.name }} to {{ preview.target.name }} and deletes the source record.
+    Ratings and history are recomputed afterwards. This cannot be undone.
+  </p>
+  <form method="post" action="/players/{{ source.id }}/merge">
+    <input type="hidden" name="target" value="{{ preview.target.id }}">
+    <button class="primary" type="submit">Yes, merge into {{ preview.target.name }}</button>
+    <a href="/players/{{ source.id }}/merge" style="margin-left:0.75rem;">Pick a different target</a>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

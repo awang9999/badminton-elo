@@ -60,3 +60,50 @@ committable and testable.
 - Point-differential K weighting (stretch)
 - Docker packaging + homelab deployment
 - Season/date-range filtering
+---
+
+# Phase 2 Task List (prioritized)
+
+## Task P1: Player merge tool + ingest duplicate detection
+- [x] Ingest-time warning when a newly created player name is near-duplicate of an existing one (advisory, non-blocking; difflib ratio > 0.85 on space-stripped names)
+- [x] Warnings surfaced in web ingest result + CLI output
+- [x] `merge_players(conn, source_id, target_id)`: reassign match FKs, delete source player, recompute (history/ratings regenerate)
+- [x] Detect degenerate matches (source and target appeared in the same match) and report; recompute skips them
+- [x] UI: merge page from player page with target picker, preview (match counts, degenerate matches), confirm; success banner on target player page
+- [x] Tests: merge mechanics, degenerate detection, duplicate warnings, validation
+- **Acceptance**: merging two variant-name players consolidates their matches and ratings; ingest of a near-duplicate name prints a warning.
+
+## Task P2: Predicted win probability on Compare page
+- [ ] Compute E = 1/(1+10^((rb-ra)/400)) for the selected category when both players have ratings
+- [ ] Display as percentage bar ("Asha 68% — Bea 32%"); hidden when ratings missing
+- [ ] Tests: hand-computed probabilities
+- **Acceptance**: compare page shows predicted outcome for any two rated players.
+
+## Task P3: Movers page (rating trends over a date range)
+- [ ] `/movers`: from/to date inputs (default = full season), event tabs (5 events)
+- [ ] Per player/event: baseline = last snapshot before `from` (else 1500), current = last snapshot through `to`; only players active in range
+- [ ] Top 10 gainers + top 10 decliners tables
+- [ ] Nav link; tests with hand-computed scenarios
+- **Acceptance**: movers page reflects rating changes within the selected window.
+
+## Task P4: Meets + placings capture
+- [ ] `meets` table: date, venue, school_a, school_b, score_a, score_b, winner, note, source_file
+- [ ] `placings` table: date, category, school, player1_id, player2_id (nullable for singles), placement, source_file
+- [ ] CSV ingest with header auto-detection (venue -> meets, placement -> placings, else matches); validation; idempotent per source_file
+- [ ] `/meets` page: season meet results; player page: tournament placings section
+- [ ] Seed CSVs transcribed from season data (git-ignored); README + ingest page format notes
+- [ ] Tests for both ingestors + pages
+- **Acceptance**: meet totals and invitational placings are stored, displayed, and survive re-ingest.
+
+## Task P5: School dashboard
+- [ ] `/schools`: per school — player count, avg composite, meet record (W-L from meets table), top player
+- [ ] Nav link; tests
+- **Acceptance**: schools page ranks schools with aggregates consistent with leaderboard/meets data.
+
+## Backlog (not scheduled)
+- Upset tracker (lower-rated wins, by rating differential)
+- Doubles pair chemistry (win rate per pair)
+- Rating distribution histograms per event
+- Ratings/leaderboard export (CSV/JSON)
+- Bulk multi-file ingest; ingest dry-run preview
+- Point-differential K weighting; docker/homelab deploy; provisional-rating flags

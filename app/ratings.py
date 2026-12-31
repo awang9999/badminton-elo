@@ -44,6 +44,7 @@ def recompute_all(conn) -> dict:
     current: dict[tuple[int, str], float] = {}
     history_rows: list[tuple] = []
     played: dict[int, set[str]] = {}
+    skipped_degenerate = 0
 
     matches = conn.execute("SELECT * FROM matches ORDER BY date, id").fetchall()
 
@@ -53,6 +54,13 @@ def recompute_all(conn) -> dict:
         team2 = [match["team2_p1"], match["team2_p2"]]
         team1 = [p for p in team1 if p is not None]
         team2 = [p for p in team2 if p is not None]
+
+        # Skip degenerate matches (e.g. left over from a player merge where the
+        # same person ended up on both teams or twice in one team).
+        all_ids = team1 + team2
+        if len(set(all_ids)) != len(all_ids) or (set(team1) & set(team2)):
+            skipped_degenerate += 1
+            continue
 
         for pid in team1 + team2:
             key = (pid, category)
@@ -90,7 +98,8 @@ def recompute_all(conn) -> dict:
         [(pid, cat, rating) for (pid, cat), rating in current.items()],
     )
     conn.commit()
-    return {"matches": len(matches), "rated_pools": len(current)}
+    return {"matches": len(matches), "rated_pools": len(current),
+            "skipped_degenerate": skipped_degenerate}
 
 
 def composite_rating(ratings: dict[str, float]) -> float | None:

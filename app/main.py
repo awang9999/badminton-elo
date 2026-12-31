@@ -8,11 +8,13 @@ from fastapi.templating import Jinja2Templates
 
 from app.db import get_connection, init_db
 from app.ingest import ingest_csv, ingest_row
+from app.players import MergeError, find_player_by_name, merge_players, merge_preview
 from app.ratings import (
     COMPOSITE_WEIGHTS,
     K_FACTOR,
     START_RATING,
     composite_rating,
+    expected_score,
     get_ratings_by_player,
     get_wl_records,
     recompute_all,
@@ -131,7 +133,7 @@ def _match_display(conn, match) -> dict:
 
 
 @app.get("/players/{player_id}", response_class=HTMLResponse)
-def player_page(request: Request, player_id: int, category: str = "singles"):
+def player_page(request: Request, player_id: int, category: str = "", merged: str = ""):
     conn = get_connection()
     try:
         player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
@@ -141,7 +143,7 @@ def player_page(request: Request, player_id: int, category: str = "singles"):
         comp = composite_rating(ratings)
         wl = get_wl_records(conn).get(player_id, {})
         if category not in CATEGORIES or category not in ratings:
-            category = next((c for c in CATEGORIES if c in ratings), "singles")
+            category = next((c for c in CATEGORIES if c in ratings), CATEGORIES[0])
         history = conn.execute(
             """SELECT date, rating FROM rating_history
                WHERE player_id = ? AND category = ? ORDER BY date, match_id""",
@@ -158,7 +160,7 @@ def player_page(request: Request, player_id: int, category: str = "singles"):
         conn.close()
     return _render(
         request, "player.html", player=player, ratings=ratings, composite=comp,
-        wl=wl, category=category,
+        wl=wl, category=category, merged=merged,
         history={"labels": [h["date"] for h in history],
                  "ratings": [round(h["rating"], 1) for h in history]},
         matches=matches,
@@ -167,8 +169,62 @@ def player_page(request: Request, player_id: int, category: str = "singles"):
     )
 
 
+def _resolve_target(conn, raw: str):
+    """Resolve a merge target given as player id or name."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    if raw.isdigit():
+        return conn.execute("SELECT * FROM players WHERE id = ?", (int(raw),)).fetchone()
+    return find_player_by_name(conn, raw)
+
+
+@app.get("/players/{player_id}/merge", response_class=HTMLResponse)
+def merge_page(request: Request, player_id: int, target: str = ""):
+    conn = get_connection()
+    try:
+        source = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
+        if not source:
+            return _render(request, "error.html", message="Player not found", code=404)
+        all_players = conn.execute("SELECT id, name, school FROM players ORDER BY name").fetchall()
+        preview = None
+        target_error = None
+        if target:
+            tgt = _resolve_target(conn, target)
+            if not tgt:
+                target_error = f"No player found matching '{target}'"
+            elif tgt["id"] == player_id:
+                target_error = "Cannot merge a player into themselves"
+            else:
+                try:
+                    preview = merge_preview(conn, player_id, tgt["id"])
+                except MergeError as exc:
+                    target_error = str(exc)
+    finally:
+        conn.close()
+    return _render(request, "merge.html", source=source, all_players=all_players,
+                   target=target, preview=preview, target_error=target_error)
+
+
+@app.post("/players/{player_id}/merge")
+def merge_submit(request: Request, player_id: int, target: str = Form(...)):
+    conn = get_connection()
+    try:
+        tgt = _resolve_target(conn, target)
+        if not tgt or tgt["id"] == player_id:
+            return RedirectResponse(
+                f"/players/{player_id}/merge?target={target}", status_code=303)
+        result = merge_players(conn, player_id, tgt["id"])
+        recompute_all(conn)
+    finally:
+        conn.close()
+    from urllib.parse import quote
+    return RedirectResponse(
+        f"/players/{tgt['id']}?merged={quote(result['source_name'])}", status_code=303)
+
+
 @app.get("/compare", response_class=HTMLResponse)
-def compare(request: Request, a: int = 0, b: int = 0, category: str = "singles"):
+def compare(request: Request, a: int = 0, b: int = 0, category: str = ""):
     conn = get_connection()
     try:
         pa = conn.execute("SELECT * FROM players WHERE id = ?", (a,)).fetchone()
@@ -178,7 +234,7 @@ def compare(request: Request, a: int = 0, b: int = 0, category: str = "singles")
         ratings = get_ratings_by_player(conn)
         ra, rb = ratings.get(a, {}), ratings.get(b, {})
         if category not in CATEGORIES or (category not in ra and category not in rb):
-            category = next((c for c in CATEGORIES if c in ra or c in rb), "singles")
+            category = next((c for c in CATEGORIES if c in ra or c in rb), CATEGORIES[0])
 
         def hist(pid):
             rows = conn.execute(

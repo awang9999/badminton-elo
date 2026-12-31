@@ -2,6 +2,7 @@
 
 import csv
 import datetime
+import difflib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,6 +32,7 @@ class IngestReport:
     rows_ingested: int = 0
     players_created: int = 0
     errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -39,6 +41,23 @@ class IngestReport:
 
 def normalize_name(name: str) -> str:
     return " ".join(name.split()).casefold()
+
+
+DUPLICATE_THRESHOLD = 0.85
+
+
+def _find_similar_players(conn, name_key: str, exclude_id: int | None = None) -> list[str]:
+    """Names of existing players similar to name_key (space-stripped comparison)."""
+    stripped = name_key.replace(" ", "")
+    similar = []
+    for row in conn.execute("SELECT id, name, school, name_key FROM players"):
+        if row["id"] == exclude_id:
+            continue
+        other = row["name_key"].replace(" ", "")
+        ratio = difflib.SequenceMatcher(None, stripped, other).ratio()
+        if ratio >= DUPLICATE_THRESHOLD:
+            similar.append(f"{row['name']} ({row['school']})")
+    return similar
 
 
 def _validate_score(raw: str) -> str | None:
@@ -123,7 +142,8 @@ def _validate_row(row: dict[str, str], line_no: int) -> list[str]:
     return errors
 
 
-def _get_or_create_player(conn, name: str, school: str) -> tuple[int, bool]:
+def _get_or_create_player(conn, name: str, school: str,
+                          warnings: list[str] | None = None) -> tuple[int, bool]:
     """Return (player_id, created). School is updated to the latest seen value."""
     name_key = normalize_name(name)
     school_key = school.strip().casefold()
@@ -136,6 +156,13 @@ def _get_or_create_player(conn, name: str, school: str) -> tuple[int, bool]:
             (school.strip(), school_key, row["id"]),
         )
         return row["id"], False
+    if warnings is not None:
+        similar = _find_similar_players(conn, name_key)
+        if similar:
+            warnings.append(
+                f"created '{name.strip()}' — similar existing player(s): "
+                f"{', '.join(similar)}; merge if same person"
+            )
     cur = conn.execute(
         "INSERT INTO players (name, school, name_key, school_key) VALUES (?, ?, ?, ?)",
         (name.strip(), school.strip(), name_key, school_key),
@@ -167,7 +194,8 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
         name = name.strip()
         if not name:
             return None
-        pid, was_created = _get_or_create_player(conn, name, school)
+        pid, was_created = _get_or_create_player(conn, name, school,
+                                                 warnings=report.warnings)
         created.append(was_created)
         return pid
 
@@ -217,6 +245,9 @@ def ingest_csv(conn, path: Path | str, replace_source: bool = True) -> IngestRep
             report.rows_read += 1
             row_report, inserted = ingest_row(conn, row, str(path), label=f"row {line_no}")
             report.errors.extend(row_report.errors)
+            report.warnings.extend(
+                f"row {line_no}: {w}" for w in row_report.warnings
+            )
             report.players_created += row_report.players_created
             if inserted:
                 report.rows_ingested += 1
@@ -238,4 +269,6 @@ if __name__ == "__main__":
           f"created {rep.players_created} players")
     for e in rep.errors:
         print(f"  ERROR {e}", file=sys.stderr)
+    for w in rep.warnings:
+        print(f"  WARN {w}", file=sys.stderr)
     sys.exit(0 if rep.ok else 1)
