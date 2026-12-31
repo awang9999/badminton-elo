@@ -87,12 +87,12 @@ committable and testable.
 - **Acceptance**: movers page reflects rating changes within the selected window.
 
 ## Task P4: Meets + placings capture
-- [ ] `meets` table: date, venue, school_a, school_b, score_a, score_b, winner, note, source_file
-- [ ] `placings` table: date, category, school, player1_id, player2_id (nullable for singles), placement, source_file
-- [ ] CSV ingest with header auto-detection (venue -> meets, placement -> placings, else matches); validation; idempotent per source_file
-- [ ] `/meets` page: season meet results; player page: tournament placings section
-- [ ] Seed CSVs transcribed from season data (git-ignored); README + ingest page format notes
-- [ ] Tests for both ingestors + pages
+- [x] `meets` table: date, venue, school_a, school_b, score_a, score_b, winner, note, source_file
+- [x] `placings` table: date, category, school, player1_id, player2_id (nullable for singles), placement, source_file
+- [x] CSV ingest with header auto-detection (venue -> meets, placement -> placings, else matches); validation; idempotent per source_file
+- [x] `/meets` page: season meet results; player page: tournament placings section
+- [x] Seed CSVs transcribed from season data (git-ignored); README + ingest page format notes
+- [x] Tests for both ingestors + pages
 - **Acceptance**: meet totals and invitational placings are stored, displayed, and survive re-ingest.
 
 ## Task P5: School dashboard

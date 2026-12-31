@@ -44,8 +44,34 @@ CREATE TABLE IF NOT EXISTS rating_history (
   rating REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS meets (
+  id INTEGER PRIMARY KEY,
+  date TEXT NOT NULL,
+  venue TEXT,
+  school_a TEXT NOT NULL,
+  school_b TEXT NOT NULL,
+  score_a INTEGER,
+  score_b INTEGER,
+  winner TEXT,
+  note TEXT,
+  source_file TEXT
+);
+
+CREATE TABLE IF NOT EXISTS placings (
+  id INTEGER PRIMARY KEY,
+  date TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('boys_singles', 'girls_singles', 'boys_doubles', 'girls_doubles', 'mixed_doubles')),
+  school TEXT,
+  player1_id INTEGER NOT NULL REFERENCES players(id),
+  player2_id INTEGER REFERENCES players(id),
+  placement INTEGER NOT NULL CHECK (placement >= 1),
+  source_file TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_matches_date ON matches(date);
 CREATE INDEX IF NOT EXISTS idx_history_player ON rating_history(player_id, category);
+CREATE INDEX IF NOT EXISTS idx_meets_date ON meets(date);
+CREATE INDEX IF NOT EXISTS idx_placings_player ON placings(player1_id, player2_id);
 """
 
 

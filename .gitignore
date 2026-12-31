@@ -4,4 +4,6 @@ __pycache__/
 data/elo.db
 data/uploads/
 data/matches_*.csv
+data/meets_*.csv
+data/placings_*.csv
 .pytest_cache/

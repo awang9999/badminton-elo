@@ -103,6 +103,12 @@ never touch `data/elo.db`.
 
 ## CSV format
 
+Uploads are **auto-detected by header**: a `venue`/`school_a` header means a meets
+file, a `placement` header means a placings file, otherwise it's a matches file.
+`python -m app.ingest` dispatches the same way.
+
+### Matches
+
 ```
 date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team
 ```
@@ -115,6 +121,25 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 - `winning_team`: `1` or `2`
 - School columns are informational; a player's canonical school is stored on the
   player record (latest value seen wins)
+
+### Meets (team results)
+
+```
+date,venue,school_a,school_b,score_a,score_b,winner,note
+```
+
+Scores and winner are optional (useful when the total wasn't recorded); if a
+winner is given it must be one of the two schools. Shown on `/meets`.
+
+### Placings (tournament results)
+
+```
+date,category,school,player1,player2,placement
+```
+
+`player2` is required for doubles events and must be empty for singles.
+Players are created if unknown; placings show on player pages. Placings do
+not affect Elo ratings.
 
 Validation rejects bad dates, unknown categories, nonsensical scores (must be
 won at 21, by 2, capped at 30), and wrong player counts per event. Invalid rows

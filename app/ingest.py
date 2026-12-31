@@ -28,6 +28,7 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 @dataclass
 class IngestReport:
     source_file: str
+    kind: str = "matches"  # matches | meets | placings
     rows_read: int = 0
     rows_ingested: int = 0
     players_created: int = 0
@@ -41,6 +42,13 @@ class IngestReport:
 
 def normalize_name(name: str) -> str:
     return " ".join(name.split()).casefold()
+
+
+def _field(row: dict, col: str) -> str:
+    """Dict value as a stripped string. csv.DictReader yields None for fields
+    missing from a short row, so treat None as empty."""
+    return (row.get(col) or "").strip()
+
 
 
 DUPLICATE_THRESHOLD = 0.85
@@ -82,7 +90,7 @@ def _validate_row(row: dict[str, str], line_no: int) -> list[str]:
     errors: list[str] = []
     prefix = f"row {line_no}:"
 
-    date = row.get("date", "").strip()
+    date = _field(row, "date")
     if not DATE_RE.match(date):
         errors.append(f"{prefix} invalid date '{date}' (expected YYYY-MM-DD)")
     else:
@@ -91,13 +99,13 @@ def _validate_row(row: dict[str, str], line_no: int) -> list[str]:
         except ValueError:
             errors.append(f"{prefix} invalid date '{date}'")
 
-    category = row.get("category", "").strip()
+    category = _field(row, "category")
     if category not in VALID_CATEGORIES:
         errors.append(f"{prefix} invalid category '{category}'")
 
-    g1 = row.get("game1", "").strip()
-    g2 = row.get("game2", "").strip()
-    g3 = row.get("game3", "").strip()
+    g1 = _field(row, "game1")
+    g2 = _field(row, "game2")
+    g3 = _field(row, "game3")
     if not g1 and not g2:
         pass  # result-only match: scores were not reported
     elif not g1 or not g2:
@@ -113,17 +121,17 @@ def _validate_row(row: dict[str, str], line_no: int) -> list[str]:
                     errors.append(f"{prefix} {col}: {err}")
 
     try:
-        winning_team = int(row.get("winning_team", "").strip())
+        winning_team = int(_field(row, "winning_team"))
         if winning_team not in (1, 2):
             errors.append(f"{prefix} winning_team must be 1 or 2")
     except ValueError:
-        errors.append(f"{prefix} winning_team '{row.get('winning_team', '')}' is not 1 or 2")
+        errors.append(f"{prefix} winning_team '{_field(row, 'winning_team')}' is not 1 or 2")
         winning_team = 0
 
-    t1p1 = row.get("team1_player1", "").strip()
-    t1p2 = row.get("team1_player2", "").strip()
-    t2p1 = row.get("team2_player1", "").strip()
-    t2p2 = row.get("team2_player2", "").strip()
+    t1p1 = _field(row, "team1_player1")
+    t1p2 = _field(row, "team1_player2")
+    t2p1 = _field(row, "team2_player1")
+    t2p2 = _field(row, "team2_player2")
 
     if not t1p1 or not t2p1:
         errors.append(f"{prefix} team1_player1 and team2_player1 are required")
@@ -184,9 +192,9 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
         report.errors = [e.replace("row 1:", f"{label}:") for e in row_errors]
         return report, False
 
-    category = row["category"].strip()
-    t1_school = row.get("team1_school", "").strip()
-    t2_school = row.get("team2_school", "").strip()
+    category = _field(row, "category")
+    t1_school = _field(row, "team1_school")
+    t2_school = _field(row, "team2_school")
 
     created = []
 
@@ -199,25 +207,25 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
         created.append(was_created)
         return pid
 
-    p1 = slot(row["team1_player1"], t1_school)
-    p2 = slot(row["team1_player2"], t1_school)
-    p3 = slot(row["team2_player1"], t2_school)
-    p4 = slot(row["team2_player2"], t2_school)
+    p1 = slot(_field(row, "team1_player1"), t1_school)
+    p2 = slot(_field(row, "team1_player2"), t1_school)
+    p3 = slot(_field(row, "team2_player1"), t2_school)
+    p4 = slot(_field(row, "team2_player2"), t2_school)
     report.players_created = sum(created)
 
-    g1 = row.get("game1", "").strip() or None
-    g2 = row.get("game2", "").strip() or None
-    g3 = row.get("game3", "").strip() or None
+    g1 = _field(row, "game1") or None
+    g2 = _field(row, "game2") or None
+    g3 = _field(row, "game3") or None
     conn.execute(
         """INSERT INTO matches
            (date, category, team1_p1, team1_p2, team2_p1, team2_p2,
             g1, g2, g3, winning_team, source_file)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
-            row["date"].strip(), category,
+            _field(row, "date"), category,
             p1, p2 or None, p3, p4 or None,
             g1, g2, g3,
-            int(row["winning_team"]), source_file,
+            int(_field(row, "winning_team")), source_file,
         ),
     )
     conn.commit()
@@ -255,6 +263,180 @@ def ingest_csv(conn, path: Path | str, replace_source: bool = True) -> IngestRep
     return report
 
 
+MEET_REQUIRED = ["date", "school_a", "school_b"]
+PLACING_REQUIRED = ["date", "category", "player1", "placement"]
+
+
+def detect_kind(header: list[str]) -> str:
+    """Classify a CSV by its header: meets vs placings vs matches."""
+    cols = {h.strip().lower() for h in header}
+    if "venue" in cols or ("school_a" in cols and "school_b" in cols):
+        return "meets"
+    if "placement" in cols:
+        return "placings"
+    return "matches"
+
+
+def _validate_date(raw: str, prefix: str) -> list[str]:
+    if not DATE_RE.match(raw):
+        return [f"{prefix} invalid date '{raw}' (expected YYYY-MM-DD)"]
+    try:
+        datetime.date.fromisoformat(raw)
+        return []
+    except ValueError:
+        return [f"{prefix} invalid date '{raw}'"]
+
+
+def ingest_meets_csv(conn, path: Path | str, replace_source: bool = True) -> IngestReport:
+    """Ingest a team-meet results CSV. Columns:
+    date,venue,school_a,school_b,score_a,score_b,winner,note
+    """
+    path = Path(path)
+    report = IngestReport(source_file=str(path), kind="meets")
+
+    with open(path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        header = [h.strip() for h in (reader.fieldnames or [])]
+        missing = [c for c in MEET_REQUIRED if c not in header]
+        if missing:
+            report.errors.append(f"missing columns: {', '.join(missing)}")
+            return report
+
+        if replace_source:
+            conn.execute("DELETE FROM meets WHERE source_file = ?", (str(path),))
+
+        for line_no, row in enumerate(reader, start=2):
+            report.rows_read += 1
+            prefix = f"row {line_no}:"
+            errors = _validate_date(_field(row, "date"), prefix)
+
+            school_a = _field(row, "school_a")
+            school_b = _field(row, "school_b")
+            if not school_a or not school_b:
+                errors.append(f"{prefix} school_a and school_b are required")
+
+            scores = {}
+            for col in ("score_a", "score_b"):
+                raw = _field(row, col)
+                if raw:
+                    try:
+                        scores[col] = int(raw)
+                        if scores[col] < 0:
+                            errors.append(f"{prefix} {col} cannot be negative")
+                    except ValueError:
+                        errors.append(f"{prefix} {col} '{raw}' is not a number")
+
+            winner = _field(row, "winner")
+            if winner and school_a and school_b:
+                if winner.casefold() not in (school_a.casefold(), school_b.casefold()):
+                    errors.append(
+                        f"{prefix} winner '{winner}' is not one of the two schools")
+
+            if errors:
+                report.errors.extend(errors)
+                continue
+
+            conn.execute(
+                """INSERT INTO meets
+                   (date, venue, school_a, school_b, score_a, score_b, winner, note, source_file)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    _field(row, "date"), _field(row, "venue") or None,
+                    school_a, school_b,
+                    scores.get("score_a"), scores.get("score_b"),
+                    winner or None, _field(row, "note") or None,
+                    str(path),
+                ),
+            )
+            report.rows_ingested += 1
+
+    conn.commit()
+    return report
+
+
+def ingest_placings_csv(conn, path: Path | str, replace_source: bool = True) -> IngestReport:
+    """Ingest a tournament placings CSV. Columns:
+    date,category,school,player1,player2,placement
+    """
+    path = Path(path)
+    report = IngestReport(source_file=str(path), kind="placings")
+
+    with open(path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        header = [h.strip() for h in (reader.fieldnames or [])]
+        missing = [c for c in PLACING_REQUIRED if c not in header]
+        if missing:
+            report.errors.append(f"missing columns: {', '.join(missing)}")
+            return report
+
+        if replace_source:
+            conn.execute("DELETE FROM placings WHERE source_file = ?", (str(path),))
+
+        for line_no, row in enumerate(reader, start=2):
+            report.rows_read += 1
+            prefix = f"row {line_no}:"
+            errors = _validate_date(_field(row, "date"), prefix)
+
+            category = _field(row, "category")
+            if category not in VALID_CATEGORIES:
+                errors.append(f"{prefix} invalid category '{category}'")
+
+            player1 = _field(row, "player1")
+            player2 = _field(row, "player2")
+            if not player1:
+                errors.append(f"{prefix} player1 is required")
+            if category in DOUBLES_EVENTS and not player2:
+                errors.append(f"{prefix} {category} requires player2")
+            if category in SINGLES_EVENTS and player2:
+                errors.append(f"{prefix} {category} must not have player2")
+
+            placement_raw = _field(row, "placement")
+            placement = 0
+            try:
+                placement = int(placement_raw)
+                if placement < 1:
+                    errors.append(f"{prefix} placement must be >= 1")
+                    placement = 0
+            except ValueError:
+                errors.append(f"{prefix} placement '{placement_raw}' is not a number")
+
+            if errors:
+                report.errors.extend(errors)
+                continue
+
+            school = _field(row, "school")
+            p1, c1 = _get_or_create_player(conn, player1, school, warnings=report.warnings)
+            p2, c2 = None, False
+            if player2:
+                p2, c2 = _get_or_create_player(conn, player2, school, warnings=report.warnings)
+            report.players_created += int(c1) + int(c2)
+
+            conn.execute(
+                """INSERT INTO placings
+                   (date, category, school, player1_id, player2_id, placement, source_file)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (_field(row, "date"), category, school or None,
+                 p1, p2, placement, str(path)),
+            )
+            report.rows_ingested += 1
+
+    conn.commit()
+    return report
+
+
+def ingest_auto(conn, path: Path | str) -> IngestReport:
+    """Ingest a CSV, detecting its kind (matches / meets / placings) from the header."""
+    path = Path(path)
+    with open(path, newline="", encoding="utf-8") as f:
+        header = next(csv.reader(f), [])
+    kind = detect_kind(header)
+    if kind == "meets":
+        return ingest_meets_csv(conn, path)
+    if kind == "placings":
+        return ingest_placings_csv(conn, path)
+    return ingest_csv(conn, path)
+
+
 if __name__ == "__main__":
     import sys
 
@@ -264,9 +446,9 @@ if __name__ == "__main__":
 
     conn = get_connection()
     init_db(conn)
-    rep = ingest_csv(conn, sys.argv[1])
-    print(f"{rep.source_file}: read {rep.rows_read}, ingested {rep.rows_ingested}, "
-          f"created {rep.players_created} players")
+    rep = ingest_auto(conn, sys.argv[1])
+    print(f"{rep.source_file} [{rep.kind}]: read {rep.rows_read}, "
+          f"ingested {rep.rows_ingested}, created {rep.players_created} players")
     for e in rep.errors:
         print(f"  ERROR {e}", file=sys.stderr)
     for w in rep.warnings:

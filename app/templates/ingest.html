@@ -73,6 +73,11 @@
     <li><strong>winning_team</strong>: <code>1</code> or <code>2</code></li>
     <li>singles events: leave the <code>team*_player2</code> columns empty; doubles events: fill both</li>
   </ul>
+  <p class="muted" style="margin-bottom: 0.25rem;">Uploads are auto-detected by header. Two other formats are supported:</p>
+  <ul class="muted" style="margin-top: 0; font-size: 0.9rem;">
+    <li><strong>Meets</strong> (team results): <code>date,venue,school_a,school_b,score_a,score_b,winner,note</code> — scores/winner optional; winner must be one of the two schools</li>
+    <li><strong>Placings</strong> (tournament results): <code>date,category,school,player1,player2,placement</code> — player2 required for doubles events, empty for singles</li>
+  </ul>
   <p class="muted" style="margin-bottom: 0.25rem;">Example valid rows:</p>
   <pre style="background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.6rem 0.8rem; font-size: 0.78rem; overflow-x: auto;">date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_player2,team2_school,game1,game2,game3,winning_team
 2026-01-15,girls_singles,Asha Verma,,North,Bea Okafor,,South,21-18,21-19,,1

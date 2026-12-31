@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Meets — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Meets</h1>
+
+<div class="card">
+  {% if meets %}
+  <table>
+    <thead><tr><th>Date</th><th>Venue</th><th>Matchup</th><th>Result</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for m in meets %}
+      <tr>
+        <td>{{ m.date }}</td>
+        <td class="muted">{{ m.venue or '—' }}</td>
+        <td>
+          {% if m.winner and m.winner.casefold() == m.school_a.casefold() %}<strong>{{ m.school_a }}</strong>{% else %}{{ m.school_a }}{% endif %}
+          vs
+          {% if m.winner and m.winner.casefold() == m.school_b.casefold() %}<strong>{{ m.school_b }}</strong>{% else %}{{ m.school_b }}{% endif %}
+        </td>
+        <td>
+          {% if m.score_a is not none and m.score_b is not none %}
+            <strong>{{ m.score_a }}–{{ m.score_b }}</strong>
+          {% else %}
+            <span class="muted">not recorded</span>
+          {% endif %}
+          {% if m.winner %}<span class="muted">({{ m.winner }} won)</span>{% endif %}
+        </td>
+        <td class="muted">{{ m.note or '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No meets recorded yet. Upload a meets CSV (columns: date, venue, school_a, school_b, score_a, score_b, winner, note) via <a href="/ingest">Ingest</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

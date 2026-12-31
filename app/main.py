@@ -8,7 +8,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.db import get_connection, init_db
 from app.ingest import ingest_csv, ingest_row
-from app.ingest import DATE_RE
+from app.ingest import DATE_RE, ingest_auto
 from app.players import MergeError, find_player_by_name, merge_players, merge_preview
 from app.ratings import (
     COMPOSITE_WEIGHTS,
@@ -157,11 +157,20 @@ def player_page(request: Request, player_id: int, category: str = "", merged: st
             (player_id,) * 4,
         ).fetchall()
         matches = [_match_display(conn, m) for m in matches]
+        placings = conn.execute(
+            """SELECT pl.*, p1.name AS player1_name, p2.name AS player2_name
+               FROM placings pl
+               LEFT JOIN players p1 ON p1.id = pl.player1_id
+               LEFT JOIN players p2 ON p2.id = pl.player2_id
+               WHERE pl.player1_id = ? OR pl.player2_id = ?
+               ORDER BY pl.date DESC, pl.placement""",
+            (player_id, player_id),
+        ).fetchall()
     finally:
         conn.close()
     return _render(
         request, "player.html", player=player, ratings=ratings, composite=comp,
-        wl=wl, category=category, merged=merged,
+        wl=wl, category=category, merged=merged, placings=placings, ordinal=_ordinal,
         history={"labels": [h["date"] for h in history],
                  "ratings": [round(h["rating"], 1) for h in history]},
         matches=matches,
@@ -357,12 +366,32 @@ async def ingest_upload(request: Request, file: UploadFile):
     conn = get_connection()
     try:
         init_db(conn)
-        report = ingest_csv(conn, tmp)
-        if report.ok:
+        report = ingest_auto(conn, tmp)
+        if report.ok and report.kind == "matches":
             recompute_all(conn)
     finally:
         conn.close()
     return _render(request, "partials/ingest_result.html", report=report)
+
+
+def _ordinal(n: int) -> str:
+    if 10 <= n % 100 <= 20:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+@app.get("/meets", response_class=HTMLResponse)
+def meets_page(request: Request):
+    conn = get_connection()
+    try:
+        meets = conn.execute(
+            "SELECT * FROM meets ORDER BY date DESC, id DESC"
+        ).fetchall()
+    finally:
+        conn.close()
+    return _render(request, "meets.html", meets=meets, ordinal=_ordinal)
 
 
 @app.post("/ingest/match", response_class=HTMLResponse)

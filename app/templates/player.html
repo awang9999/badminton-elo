@@ -42,6 +42,28 @@
   <canvas id="historyChart" height="90"></canvas>
 </div>
 
+{% if placings %}
+<div class="card">
+  <h3>Tournament placings ({{ placings|length }})</h3>
+  <table>
+    <thead><tr><th>Date</th><th>Event</th><th>Place</th><th>Team</th><th>School</th></tr></thead>
+    <tbody>
+    {% for p in placings %}
+      <tr>
+        <td>{{ p.date }}</td>
+        <td class="muted" title="{{ p.category.replace('_', ' ') }}">{{ labels[p.category] }}</td>
+        <td><strong>{{ ordinal(p.placement) }}</strong></td>
+        <td>
+          {% if p.player2_name %}{{ p.player1_name }} / {{ p.player2_name }}{% else %}{{ p.player1_name }}{% endif %}
+        </td>
+        <td class="muted">{{ p.school or '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
 <div class="card">
   <h3>Matches ({{ matches|length }})</h3>
   <table>

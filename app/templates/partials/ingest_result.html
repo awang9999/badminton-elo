@@ -5,9 +5,17 @@
       {% if report.players_created %}Created {{ report.players_created }} new player(s). {% endif %}
       Ratings recomputed. <a href="/">View leaderboard</a>
     {% else %}
-      <strong class="win">Ingested {{ report.rows_ingested }} of {{ report.rows_read }} rows</strong>
-      from {{ report.source_file }}. Created {{ report.players_created }} new player(s).
-      Ratings recomputed. <a href="/">View leaderboard</a>
+      {% set noun = {'matches': 'rows', 'meets': 'meets', 'placings': 'placings'}[report.kind] %}
+      <strong class="win">Ingested {{ report.rows_ingested }} of {{ report.rows_read }} {{ noun }}</strong>
+      from {{ report.source_file }}.
+      {% if report.players_created %}Created {{ report.players_created }} new player(s).{% endif %}
+      {% if report.kind == 'matches' %}
+        Ratings recomputed. <a href="/">View leaderboard</a>
+      {% elif report.kind == 'meets' %}
+        <a href="/meets">View meets</a>
+      {% else %}
+        Placings recorded on player pages.
+      {% endif %}
     {% endif %}
     {% if report.warnings %}
       <p style="margin-bottom:0.25rem;"><strong>Possible duplicates:</strong></p>
