@@ -179,20 +179,20 @@ def test_composite_renormalization():
     assert composite_rating({"boys_singles": 1600.0}) == pytest.approx(1600.0)
     # Two categories: weighted by renormalized weights.
     comp = composite_rating({"boys_singles": 1600.0, "boys_doubles": 1400.0})
-    expected = (1600 * 4 + 1400 * 3) / 7  # boys' 4:3 weights, renormalized
+    expected = (1600 * 0.4 + 1400 * 0.3) / 0.7  # boys' 40:30 weights, renormalized
     assert comp == pytest.approx(expected)
     assert composite_rating({}) is None
 
 
 def test_composite_gender_eligibility():
-    # Boys: BS/BD/MX at 4:3:6 — the full weight budget across eligible events.
+    # Boys: BS/BD/MX at 40:30:30 — the full weight budget across eligible events.
     comp = composite_rating({"boys_singles": 1600.0, "boys_doubles": 1500.0,
                              "mixed_doubles": 1550.0})
-    assert comp == pytest.approx((4 * 1600 + 3 * 1500 + 6 * 1550) / 13)
+    assert comp == pytest.approx(0.4 * 1600 + 0.3 * 1500 + 0.3 * 1550)
     # Girls mirror with their own events.
     comp = composite_rating({"girls_singles": 1600.0, "girls_doubles": 1500.0,
                              "mixed_doubles": 1550.0})
-    assert comp == pytest.approx((4 * 1600 + 3 * 1500 + 6 * 1550) / 13)
+    assert comp == pytest.approx(0.4 * 1600 + 0.3 * 1500 + 0.3 * 1550)
     # MX-only player: composite is the MX rating.
     assert composite_rating({"mixed_doubles": 1520.0}) == pytest.approx(1520.0)
     # Data with both boys' and girls' events falls back to blending all present.

@@ -19,17 +19,17 @@ def seed_weight(seed) -> float:
     return SEED_WEIGHTS.get(int(seed), 1.0)
 # Boys play BS/BD/MX and girls play GS/GD/MX (boys cannot play GS/GD, girls
 # cannot play BS/BD), so each player is eligible for only three events.
-# Per-gender weights sum to the full 1.0 across those three, keeping the
-# original singles:doubles:mixed emphasis of 4:3:6.
+# Per-gender weights sum to the full 1.0 across those three: singles carry
+# the most (40%), doubles and mixed doubles 30% each.
 COMPOSITE_WEIGHTS_BOYS = {
-    "boys_singles": 4 / 13,
-    "boys_doubles": 3 / 13,
-    "mixed_doubles": 6 / 13,
+    "boys_singles": 0.4,
+    "boys_doubles": 0.3,
+    "mixed_doubles": 0.3,
 }
 COMPOSITE_WEIGHTS_GIRLS = {
-    "girls_singles": 4 / 13,
-    "girls_doubles": 3 / 13,
-    "mixed_doubles": 6 / 13,
+    "girls_singles": 0.4,
+    "girls_doubles": 0.3,
+    "mixed_doubles": 0.3,
 }
 # Fallback set (MX-only players, or data with both boys' and girls' events).
 COMPOSITE_WEIGHTS_ALL = {**COMPOSITE_WEIGHTS_BOYS, **COMPOSITE_WEIGHTS_GIRLS}

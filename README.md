@@ -55,7 +55,7 @@ notes for contributors:
   weighting — that's a candidate future enhancement).
 - **Composite** = weighted average over the eligible events a player has
   played (weights renormalized). Boys play BS/BD/MX, girls play GS/GD/MX;
-  per-gender weights (4:3:6) sum to the full 1.0 in
+  per-gender weights (40/30/30) sum to the full 1.0 in
   `COMPOSITE_WEIGHTS_BOYS` / `COMPOSITE_WEIGHTS_GIRLS`. Placeholders for now.
 
 ## Project structure
