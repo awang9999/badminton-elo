@@ -3,101 +3,153 @@
 {% block content %}
 <h1>Add Match Data</h1>
 
+<style>
+  .grid-table { width: 100%; border-collapse: collapse; }
+  .grid-table td { padding: 0.2rem; vertical-align: middle; }
+  .grid-table th { padding: 0.3rem 0.2rem; text-align: left; font-size: 0.72rem; font-weight: 600; }
+  .grid-table input, .grid-table select {
+    width: 100%; padding: 0.35rem; border: 1px solid var(--line);
+    border-radius: 6px; font: inherit; font-size: 0.85rem;
+  }
+  .grid-table input:disabled { opacity: 0.45; }
+  .remove-row { border: none; background: none; cursor: pointer; font-size: 1.05rem; line-height: 1; opacity: 0.55; }
+  .remove-row:hover { opacity: 1; }
+  .row-tools { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.75rem; }
+  .row-tools input[type=date] { padding: 0.4rem; border: 1px solid var(--line); border-radius: 6px; }
+  .secondary-btn { padding: 0.4rem 0.8rem; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; font: inherit; }
+</style>
+
 <div class="card">
-  <h3 style="margin-top:0;">Manual entry</h3>
-  <form id="matchForm" hx-post="/ingest/match" hx-target="#ingest-result">
+  <h3 style="margin-top:0;">Add matches</h3>
+  <p class="muted" style="font-size: 0.9rem; margin-top: 0;">
+    Enter every match from one day in the grid, then save them all at once — ratings
+    recompute once for the whole batch. Player&nbsp;2 stays disabled for singles events.
+  </p>
+  <form id="matchBatchForm">
     <datalist id="playerNames">
       {% for p in players_json %}<option value="{{ p.name }}">{{ p.name }} ({{ p.school }})</option>{% endfor %}
     </datalist>
     <datalist id="schoolNames">
       {% for s in schools %}<option value="{{ s }}"></option>{% endfor %}
     </datalist>
-    <div class="grid" style="margin-bottom: 0.75rem;">
-      <label>Date<br><input type="date" name="date" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Category<br>
-        <select name="category" id="categorySelect" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
-          <option value="boys_singles">Boys singles</option>
-          <option value="girls_singles">Girls singles</option>
-          <option value="boys_doubles">Boys doubles</option>
-          <option value="girls_doubles">Girls doubles</option>
-          <option value="mixed_doubles">Mixed doubles</option>
-        </select>
-      </label>
+    <div class="row-tools">
+      <label>Date<br><input type="date" id="matchBatchDate" required></label>
+      <button type="button" class="secondary-btn" id="addMatchBtn">+ Add match</button>
     </div>
-
-    <fieldset style="border:1px solid var(--line); border-radius:6px; margin-bottom:0.75rem;">
-      <legend style="padding:0 0.4rem;" class="muted">Team 1</legend>
-      <div class="grid">
-        <label>Player 1<br><input type="text" name="team1_player1" list="playerNames" required autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-        <label class="second-player" hidden>Player 2<br><input type="text" name="team1_player2" list="playerNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-        <label>School<br><input type="text" name="team1_school" list="schoolNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+    <details style="margin-bottom: 0.75rem;">
+      <summary class="muted" style="cursor: pointer; font-size: 0.9rem;">Paste results instead (CSV / TSV lines)</summary>
+      <p class="muted" style="font-size: 0.85rem; margin: 0.4rem 0;">
+        One match per line, columns in this order (the date comes from the field above):<br>
+        <code style="font-size: 0.78rem;">category, team1_player1, team1_player2, team1_school, team2_player1, team2_player2, team2_school, game1, game2, game3, winning_team, seed, tier</code><br>
+        Commas or tabs both work (paste straight from a spreadsheet); a leading date column is ignored.
+        Parsed rows land in the grid below so you can review them before saving.
+      </p>
+      <textarea id="pasteInput" rows="4" placeholder="girls_singles, Asha Verma, , North, Bea Okafor, , South, 21-18, 21-19, , 1, 1,"
+        style="width: 100%; padding: 0.4rem; border: 1px solid var(--line); border-radius: 6px; font-family: monospace; font-size: 0.8rem;"></textarea>
+      <div style="margin-top: 0.4rem; display: flex; gap: 0.75rem; align-items: center;">
+        <button type="button" class="secondary-btn" id="pasteParseBtn">Parse into grid</button>
+        <span id="pasteMsg" class="muted" style="font-size: 0.85rem;"></span>
       </div>
-    </fieldset>
-
-    <fieldset style="border:1px solid var(--line); border-radius:6px; margin-bottom:0.75rem;">
-      <legend style="padding:0 0.4rem;" class="muted">Team 2</legend>
-      <div class="grid">
-        <label>Player 1<br><input type="text" name="team2_player1" list="playerNames" required autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-        <label class="second-player" hidden>Player 2<br><input type="text" name="team2_player2" list="playerNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-        <label>School<br><input type="text" name="team2_school" list="schoolNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      </div>
-    </fieldset>
-
-    <div class="grid" style="margin-bottom: 0.75rem;">
-      <label>Game 1 (e.g. 21-18)<br><input type="text" name="game1" placeholder="21-18" pattern="\d{1,2}-\d{1,2}" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Game 2<br><input type="text" name="game2" placeholder="21-19" pattern="\d{1,2}-\d{1,2}" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Game 3 (optional)<br><input type="text" name="game3" placeholder="21-15" pattern="\d{1,2}-\d{1,2}" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Winning team<br>
-        <select name="winning_team" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
-          <option value="1">Team 1</option>
-          <option value="2">Team 2</option>
-        </select>
-      </label>
-      <label>Match context<br>
-        <select name="context" id="contextSelect" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
-          <option value="">not specified</option>
-          <option value="1">League — 1st seed</option>
-          <option value="2">League — 2nd seed</option>
-          <option value="3">League — 3rd seed</option>
-          <option value="pals">PALs invitational (level 1)</option>
-          <option value="ccs">CCS invitational (level 2)</option>
-          <option value="norcal">NorCal invitational (level 3)</option>
-        </select>
-      </label>
+    </details>
+    <div style="overflow-x: auto;">
+      <table class="grid-table" id="matchGrid">
+        <thead>
+          <tr class="muted">
+            <th>#</th><th>Category</th>
+            <th>T1 player 1</th><th>T1 player 2</th><th>T1 school</th>
+            <th>T2 player 1</th><th>T2 player 2</th><th>T2 school</th>
+            <th>Game 1</th><th>Game 2</th><th>Game 3</th>
+            <th>Winner</th><th>Context</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="matchGridBody">
+          <tr class="match-row">
+            <td class="row-num muted">1</td>
+            <td>
+              <select name="category">
+                <option value="boys_singles">Boys singles</option>
+                <option value="girls_singles">Girls singles</option>
+                <option value="boys_doubles">Boys doubles</option>
+                <option value="girls_doubles">Girls doubles</option>
+                <option value="mixed_doubles">Mixed doubles</option>
+              </select>
+            </td>
+            <td><input type="text" name="team1_player1" list="playerNames" autocomplete="off" placeholder="Name"></td>
+            <td><input type="text" name="team1_player2" list="playerNames" autocomplete="off" placeholder="—"></td>
+            <td><input type="text" name="team1_school" list="schoolNames" autocomplete="off" placeholder="School"></td>
+            <td><input type="text" name="team2_player1" list="playerNames" autocomplete="off" placeholder="Name"></td>
+            <td><input type="text" name="team2_player2" list="playerNames" autocomplete="off" placeholder="—"></td>
+            <td><input type="text" name="team2_school" list="schoolNames" autocomplete="off" placeholder="School"></td>
+            <td><input type="text" name="game1" placeholder="21-18" pattern="\d{1,2}-\d{1,2}"></td>
+            <td><input type="text" name="game2" placeholder="21-19" pattern="\d{1,2}-\d{1,2}"></td>
+            <td><input type="text" name="game3" placeholder="21-15" pattern="\d{1,2}-\d{1,2}"></td>
+            <td>
+              <select name="winning_team">
+                <option value="1">Team 1</option>
+                <option value="2">Team 2</option>
+              </select>
+            </td>
+            <td>
+              <select name="context">
+                <option value="">not specified</option>
+                <option value="1">League — 1st seed</option>
+                <option value="2">League — 2nd seed</option>
+<option value="3">League — 3rd seed</option>
+                <option value="pals">PALs invitational (level 1)</option>
+                <option value="ccs">CCS invitational (level 2)</option>
+                <option value="norcal">NorCal invitational (level 3)</option>
+              </select>
+            </td>
+            <td><button type="button" class="remove-row" title="Remove this row">&times;</button></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
-    <p class="muted" style="margin: -0.25rem 0 0.5rem; font-size: 0.85rem;">
-      Leave all game fields empty for a result-only match (scores not reported).
-    </p>
-    <div id="meetHint" style="margin-bottom: 0.75rem; font-size: 0.9rem;"></div>
-
-    <button class="primary" type="submit">Save match</button>
+    <button class="primary" type="submit" style="margin-top: 0.75rem;">Save all matches</button>
   </form>
   <div id="ingest-result" style="margin-top: 1rem;"></div>
 </div>
 
 <div class="card">
-  <h3 style="margin-top:0;">Tournament placing</h3>
-  <p class="muted" style="font-size: 0.9rem; margin-top: 0;">Record a tournament placing — it shows on the player page with its tournament source.</p>
-  <form id="placingForm" hx-post="/ingest/placing" hx-target="#placing-result">
-    <div class="grid" style="margin-bottom: 0.75rem;">
-      <label>Date<br><input type="date" name="date" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Event<br>
-        <select name="category" id="placingCategorySelect" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
-          <option value="boys_singles">Boys singles</option>
-          <option value="girls_singles">Girls singles</option>
-          <option value="boys_doubles">Boys doubles</option>
-          <option value="girls_doubles">Girls doubles</option>
-          <option value="mixed_doubles">Mixed doubles</option>
-        </select>
-      </label>
-      <label>School<br><input type="text" name="school" list="schoolNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+  <h3 style="margin-top:0;">Add tournament placings</h3>
+  <p class="muted" style="font-size: 0.9rem; margin-top: 0;">
+    Placings from one tournament day — they show on the player pages with their tournament source.
+  </p>
+  <form id="placingBatchForm">
+    <div class="row-tools">
+      <label>Date<br><input type="date" id="placingBatchDate" required></label>
+      <button type="button" class="secondary-btn" id="addPlacingBtn">+ Add placing</button>
     </div>
-    <div class="grid" style="margin-bottom: 0.75rem;">
-      <label>Player 1<br><input type="text" name="player1" list="playerNames" required autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label class="second-player" hidden>Player 2<br><input type="text" name="player2" list="playerNames" autocomplete="off" style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
-      <label>Placement (1 = 1st)<br><input type="number" name="placement" min="1" required style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;"></label>
+    <div style="overflow-x: auto;">
+      <table class="grid-table" id="placingGrid">
+        <thead>
+          <tr class="muted">
+            <th>#</th><th>Event</th><th>School</th><th>Player 1</th><th>Player 2</th>
+            <th>Placement (1 = 1st)</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="placingGridBody">
+          <tr>
+            <td class="row-num muted">1</td>
+            <td>
+              <select name="category">
+                <option value="boys_singles">Boys singles</option>
+                <option value="girls_singles">Girls singles</option>
+                <option value="boys_doubles">Boys doubles</option>
+                <option value="girls_doubles">Girls doubles</option>
+                <option value="mixed_doubles">Mixed doubles</option>
+              </select>
+            </td>
+            <td><input type="text" name="school" list="schoolNames" autocomplete="off" placeholder="School"></td>
+            <td><input type="text" name="player1" list="playerNames" autocomplete="off" placeholder="Name"></td>
+            <td><input type="text" name="player2" list="playerNames" autocomplete="off" placeholder="—"></td>
+            <td><input type="number" name="placement" min="1" placeholder="1"></td>
+            <td><button type="button" class="remove-row" title="Remove this row">&times;</button></td>
+          </tr>
+        </tbody>
+      </table>
     </div>
-    <button class="primary" type="submit">Save placing</button>
+    <button class="primary" type="submit" style="margin-top: 0.75rem;">Save placings</button>
   </form>
   <div id="placing-result" style="margin-top: 1rem;"></div>
 </div>
@@ -137,56 +189,156 @@
 
 <script>
   const knownPlayers = {{ players_json | tojson }};
+  const matchBody = document.getElementById('matchGridBody');
+  const placingBody = document.getElementById('placingGridBody');
 
-  function wireDoublesToggle(formId, selectId) {
-    const form = document.getElementById(formId);
-    const select = document.getElementById(selectId);
-    function update() {
-      const doubles = select.value.endsWith('_doubles');
-      form.querySelectorAll('.second-player').forEach(el => {
-        el.hidden = !doubles;
-        el.querySelector('input').required = doubles;
-      });
-    }
-    select.addEventListener('change', update);
-    update();
+  function rowGet(tr, name) {
+    const el = tr.querySelector('[name="' + name + '"]');
+    return el ? el.value : '';
   }
-  wireDoublesToggle('matchForm', 'categorySelect');
-  wireDoublesToggle('placingForm', 'placingCategorySelect');
+  function rowSet(tr, name, value) {
+    const el = tr.querySelector('[name="' + name + '"]');
+    if (el !== null && value !== undefined && value !== null) el.value = value;
+  }
 
-  // Live hint: which meet a league match belongs to.
-  const meetHint = document.getElementById('meetHint');
-  function refreshMeetHint() {
-    const params = new URLSearchParams({
-      date: document.querySelector('#matchForm [name=date]').value,
-      school_a: document.querySelector('#matchForm [name=team1_school]').value,
-      school_b: document.querySelector('#matchForm [name=team2_school]').value,
-      context: document.getElementById('contextSelect').value,
+  // Doubles events need a player 2; singles keep the cell disabled and cleared.
+  function applyDoublesRule(tr) {
+    const doubles = rowGet(tr, 'category').endsWith('_doubles');
+    tr.querySelectorAll('[name$="_player2"]').forEach(el => {
+      el.disabled = !doubles;
+      if (!doubles) el.value = '';
     });
-    fetch('/ingest/meet-hint?' + params.toString())
-      .then(r => r.text())
-      .then(t => { meetHint.innerHTML = t; });
   }
-  ['date', 'team1_school', 'team2_school'].forEach(name =>
-    document.querySelector('#matchForm [name=' + name + ']').addEventListener('change', refreshMeetHint));
-  document.getElementById('contextSelect').addEventListener('change', refreshMeetHint);
+  function renumber(tbody) {
+    Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => {
+      const cell = tr.querySelector('.row-num');
+      if (cell) cell.textContent = i + 1;
+    });
+  }
+  function resetRow(tr) {
+    tr.querySelectorAll('input').forEach(el => { el.value = ''; });
+    tr.querySelectorAll('select').forEach(el => { el.selectedIndex = 0; });
+    applyDoublesRule(tr);
+  }
+  function addRow(tbody, data) {
+    const tpl = tbody.querySelector('tr');
+    const tr = tpl.cloneNode(true);
+    resetRow(tr);
+    if (data) Object.entries(data).forEach(([k, v]) => rowSet(tr, k, v));
+    applyDoublesRule(tr);
+    tbody.appendChild(tr);
+    renumber(tbody);
+    return tr;
+  }
 
-  // Auto-fill school when a known player name is entered/selected.
-  function autofillSchool(playerInput, schoolInput) {
+  // Auto-fill school from an unambiguous known player name.
+  function autofillSchool(input) {
+    const tr = input.closest('tr');
+    const map = { team1_player1: 'team1_school', team2_player1: 'team2_school', player1: 'school' };
+    const schoolInput = tr.querySelector('[name="' + map[input.name] + '"]');
+    if (!schoolInput) return;
     const matches = knownPlayers.filter(
-      p => p.name.toLowerCase() === playerInput.value.trim().toLowerCase()
+      p => p.name.toLowerCase() === input.value.trim().toLowerCase()
     );
-    // Only autofill when the name is unambiguous (e.g. two Justin Li's).
-    if (matches.length === 1 && !schoolInput.value.trim()) {
-      schoolInput.value = matches[0].school;
-      refreshMeetHint();
+    if (matches.length === 1 && !schoolInput.value.trim()) schoolInput.value = matches[0].school;
+  }
+
+  [matchBody, placingBody].forEach(tbody => {
+    tbody.addEventListener('change', e => {
+      if (e.target.name === 'category') applyDoublesRule(e.target.closest('tr'));
+      if (['team1_player1', 'team2_player1', 'player1'].includes(e.target.name)) autofillSchool(e.target);
+    });
+    tbody.addEventListener('click', e => {
+      if (!e.target.classList.contains('remove-row')) return;
+      const tr = e.target.closest('tr');
+      if (tbody.querySelectorAll('tr').length > 1) tr.remove();
+      else resetRow(tr);  // always keep one row on the page
+      renumber(tbody);
+    });
+  });
+
+  document.getElementById('addMatchBtn').addEventListener('click', () => addRow(matchBody));
+  document.getElementById('addPlacingBtn').addEventListener('click', () => addRow(placingBody));
+
+  // Paste CSV/TSV lines into the match grid for review before saving.
+  document.getElementById('pasteParseBtn').addEventListener('click', () => {
+    const lines = document.getElementById('pasteInput').value
+      .split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    let ok = 0, skipped = 0;
+    for (const line of lines) {
+      let cols = line.split(line.includes('\t') ? '\t' : ',').map(c => c.trim());
+      if (cols.length === 14 && /^\d{4}-\d{2}-\d{2}$/.test(cols[0])) cols = cols.slice(1);
+      if (cols.length < 11) { skipped++; continue; }
+      const [category, t1p1, t1p2, t1s, t2p1, t2p2, t2s, g1, g2, g3, winner, seed, tier] = cols;
+      let context = '';
+      if (['1', '2', '3'].includes(seed)) context = seed;
+      else if (['pals', 'ccs', 'norcal'].includes((tier || '').toLowerCase())) context = tier.toLowerCase();
+      addRow(matchBody, {
+        category: category, team1_player1: t1p1, team1_player2: t1p2, team1_school: t1s,
+        team2_player1: t2p1, team2_player2: t2p2, team2_school: t2s,
+        game1: g1, game2: g2, game3: g3, winning_team: winner, context: context,
+      });
+      ok++;
+    }
+    document.getElementById('pasteMsg').textContent =
+      'Added ' + ok + ' row(s)' + (skipped ? ', skipped ' + skipped + ' unparseable line(s)' : '') + '.';
+  });
+
+  // Collect filled rows (blank rows are skipped, original row numbers kept).
+  function collectRows(tbody, fields) {
+    const rows = [];
+    Array.from(tbody.querySelectorAll('tr')).forEach((tr, i) => {
+      const data = { row: i + 1 };
+      let started = false;
+      for (const f of fields) {
+        const v = rowGet(tr, f).trim();
+        data[f] = v;
+        if (v && !['category', 'winning_team', 'context', 'placement'].includes(f)) started = true;
+      }
+      if (started) rows.push(data);
+    });
+    return rows;
+  }
+  async function postBatch(url, payload, resultId, button) {
+    if (button) button.disabled = true;
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      document.getElementById(resultId).innerHTML = await resp.text();
+    } finally {
+      if (button) button.disabled = false;
     }
   }
-  const team1Player1 = document.querySelector('[name=team1_player1]');
-  const team1School = document.querySelector('[name=team1_school]');
-  const team2Player1 = document.querySelector('[name=team2_player1]');
-  const team2School = document.querySelector('[name=team2_school]');
-  team1Player1.addEventListener('change', () => autofillSchool(team1Player1, team1School));
-  team2Player1.addEventListener('change', () => autofillSchool(team2Player1, team2School));
+
+  const MATCH_FIELDS = ['category', 'team1_player1', 'team1_player2', 'team1_school',
+    'team2_player1', 'team2_player2', 'team2_school', 'game1', 'game2', 'game3',
+    'winning_team', 'context'];
+  const PLACING_FIELDS = ['category', 'school', 'player1', 'player2', 'placement'];
+
+  document.getElementById('matchBatchForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const button = e.submitter || e.target.querySelector('button.primary');
+    await postBatch('/ingest/matches', {
+      date: document.getElementById('matchBatchDate').value,
+      rows: collectRows(matchBody, MATCH_FIELDS),
+    }, 'ingest-result', button);
+  });
+  document.getElementById('placingBatchForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const button = e.submitter || e.target.querySelector('button.primary');
+    await postBatch('/ingest/placings', {
+      date: document.getElementById('placingBatchDate').value,
+      rows: collectRows(placingBody, PLACING_FIELDS),
+    }, 'placing-result', button);
+  });
+
+  // Initial state: first rows follow the doubles rule and are numbered.
+  applyDoublesRule(matchBody.querySelector('tr'));
+  applyDoublesRule(placingBody.querySelector('tr'));
+  renumber(matchBody);
+  renumber(placingBody);
 </script>
 {% endblock %}

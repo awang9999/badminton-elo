@@ -770,6 +770,137 @@ async def ingest_placing(
     return _render(request, "partials/ingest_result.html", report=report)
 
 
+@app.post("/ingest/matches", response_class=HTMLResponse)
+async def ingest_matches_batch(request: Request):
+    """Batch match entry from the ingest grid: one date, many rows.
+
+    Every row goes through the same ingest_row validation as CSV rows and the
+    single-match form; ratings recompute once for the whole batch.
+    """
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    date = str(payload.get("date") or "").strip()
+    items = payload.get("rows") or []
+    if not isinstance(items, list):
+        items = []
+
+    failures: list[str] = []
+    saved = players_created = linked = 0
+    unlinked: list[str] = []
+
+    if not DATE_RE.match(date):
+        failures.append(f"batch date '{date}' is invalid (expected YYYY-MM-DD)")
+    else:
+        conn = get_connection()
+        try:
+            init_db(conn)
+            inserted_any = False
+            for i, item in enumerate(items):
+                row_num = (item.get("row") if isinstance(item, dict) else None) or (i + 1)
+                if not isinstance(item, dict):
+                    failures.append(f"Row {row_num}: invalid row data")
+                    continue
+                context = str(item.get("context") or "").strip().casefold()
+                row = {
+                    "date": date,
+                    "category": str(item.get("category") or ""),
+                    "team1_player1": str(item.get("team1_player1") or ""),
+                    "team1_player2": str(item.get("team1_player2") or ""),
+                    "team1_school": str(item.get("team1_school") or ""),
+                    "team2_player1": str(item.get("team2_player1") or ""),
+                    "team2_player2": str(item.get("team2_player2") or ""),
+                    "team2_school": str(item.get("team2_school") or ""),
+                    "game1": str(item.get("game1") or ""),
+                    "game2": str(item.get("game2") or ""),
+                    "game3": str(item.get("game3") or ""),
+                    "winning_team": str(item.get("winning_team") or ""),
+                    "seed": context if context in ("1", "2", "3") else "",
+                    "tier": context if context in ("pals", "ccs", "norcal") else "",
+                }
+                if not (row["team1_player1"].strip() and row["team2_player1"].strip()):
+                    failures.append(f"Row {row_num}: player names are required")
+                    continue
+                report, inserted = ingest_row(conn, row, "manual form",
+                                              label=f"Row {row_num}")
+                if not inserted:
+                    failures.extend(report.errors)
+                    continue
+                saved += 1
+                players_created += report.players_created
+                inserted_any = True
+                # League rows: report meet linkage (date + school pair).
+                t1s = row["team1_school"].strip()
+                t2s = row["team2_school"].strip()
+                if not row["tier"] and t1s and t2s:
+                    meet = conn.execute(
+                        """SELECT school_a, school_b FROM meets WHERE date = ?
+                           AND ((school_a = ? AND school_b = ?)
+                             OR (school_a = ? AND school_b = ?))""",
+                        (date, t1s, t2s, t2s, t1s)).fetchone()
+                    if meet:
+                        linked += 1
+                    else:
+                        unlinked.append(f"Row {row_num} ({t1s} vs {t2s})")
+            if inserted_any:
+                recompute_all(conn)
+        finally:
+            conn.close()
+
+    notes = []
+    if unlinked:
+        notes.append("No meet recorded for " + "; ".join(unlinked)
+                     + " — record them on the Meets page so these matches show their source.")
+    elif linked:
+        notes.append(f"All {linked} saved league match(es) linked to recorded meets.")
+    return _render(request, "partials/ingest_batch_result.html",
+                   kind="matches", noun="matches", total=len(items), saved=saved,
+                   players_created=players_created, failures=failures, notes=notes)
+
+
+@app.post("/ingest/placings", response_class=HTMLResponse)
+async def ingest_placings_batch(request: Request):
+    """Batch placing entry from the ingest grid: one date, many rows."""
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    date = str(payload.get("date") or "").strip()
+    items = payload.get("rows") or []
+    if not isinstance(items, list):
+        items = []
+
+    failures: list[str] = []
+    saved = players_created = 0
+    if not DATE_RE.match(date):
+        failures.append(f"batch date '{date}' is invalid (expected YYYY-MM-DD)")
+    else:
+        conn = get_connection()
+        try:
+            init_db(conn)
+            for i, item in enumerate(items):
+                row_num = (item.get("row") if isinstance(item, dict) else None) or (i + 1)
+                if not isinstance(item, dict):
+                    failures.append(f"Row {row_num}: invalid row data")
+                    continue
+                report = ingest_placing_row(
+                    conn, date,
+                    str(item.get("category") or ""), str(item.get("school") or ""),
+                    str(item.get("player1") or ""), str(item.get("player2") or ""),
+                    str(item.get("placement") or ""))
+                if report.ok:
+                    saved += 1
+                    players_created += report.players_created
+                else:
+                    failures.extend(f"Row {row_num}: {e}" for e in report.errors)
+        finally:
+            conn.close()
+    return _render(request, "partials/ingest_batch_result.html",
+                   kind="placings", noun="placings", total=len(items), saved=saved,
+                   players_created=players_created, failures=failures, notes=[])
+
+
 @app.get("/how-it-works", response_class=HTMLResponse)
 def how_it_works(request: Request):
     examples = [

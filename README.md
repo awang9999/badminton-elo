@@ -15,11 +15,13 @@ a dashboard for leaderboards, player pages, and head-to-head comparisons.
   each match row records its `source_file`. Re-uploading the same file *replaces*
   that file's previously ingested rows (idempotent), so corrections are just
   "fix the CSV, re-upload".
-- **Manual entry**: matches and tournament placings added through the web form are
-  tagged `source_file = "manual form"` and are never touched by CSV re-ingestion.
-  The match form supports result-only entries (all game fields empty) and shows
-  live which league meet a match belongs to (date + school pair); league matches
-  without a recorded meet prompt you to record one on the Meets page.
+- **Manual entry**: the ingest page uses batch grids — enter every match (or
+  placing) from one day, or paste CSV/TSV lines straight into the grid, review
+  them, and save the whole batch at once (ratings recompute once per batch).
+  Entries are tagged `source_file = "manual form"` and are never touched by
+  CSV re-ingestion. Result-only matches are supported (all game fields empty),
+  and the batch report says which league meet each saved match belongs to
+  (date + school pair), nudging you to record any meet that is missing.
 - **Ratings are never incrementally updated.** Every ingest triggers a full
   recomputation of all ratings and history from the complete matches table, in date
   order. At league scale (≤ ~1000 matches/season) this is instant and always correct.

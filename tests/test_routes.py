@@ -54,6 +54,85 @@ def test_leaderboard_composite_shows_aggregated_wl(client):
     assert "4–0" not in r2.text
 
 
+def test_ingest_page_batch_grids(client):
+    r = client.get("/ingest")
+    assert r.status_code == 200
+    assert 'id="matchBatchForm"' in r.text
+    assert 'id="matchGridBody"' in r.text
+    assert 'id="placingBatchForm"' in r.text
+    assert 'id="pasteInput"' in r.text
+
+
+def test_ingest_matches_batch(client):
+    r = client.post("/ingest/matches", json={
+        "date": "2026-08-01",
+        "rows": [
+            {"row": 1, "category": "girls_singles", "team1_player1": "Asha Verma",
+             "team1_player2": "", "team1_school": "North", "team2_player1": "Bea Okafor",
+             "team2_player2": "", "team2_school": "South", "game1": "21-13",
+             "game2": "21-14", "game3": "", "winning_team": "1", "context": ""},
+            {"row": 2, "category": "boys_singles", "team1_player1": "Cal Reyes",
+             "team1_player2": "", "team1_school": "North", "team2_player1": "",
+             "team2_player2": "", "team2_school": "South", "game1": "21-15",
+             "game2": "21-17", "game3": "", "winning_team": "1", "context": ""},
+            {"row": 3, "category": "girls_singles", "team1_player1": "Dana Ito",
+             "team1_player2": "", "team1_school": "North", "team2_player1": "Elan Rao",
+             "team2_player2": "", "team2_school": "South", "game1": "",
+             "game2": "", "game3": "", "winning_team": "2", "context": ""},
+        ],
+    })
+    assert "Saved 2 of 3 matches." in r.text
+    assert "Row 2: player names are required" in r.text
+    # Result-only row 3 saved without scores; rows 1+3 have no meet on the date.
+    assert "No meet recorded for Row 1 (North vs South); Row 3 (North vs South)" in r.text
+
+
+def test_ingest_matches_batch_meet_note(client):
+    client.post("/meets", data={
+        "date": "2026-08-02", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "North", "note": "",
+    }, follow_redirects=True)
+    r = client.post("/ingest/matches", json={
+        "date": "2026-08-02",
+        "rows": [
+            {"row": 1, "category": "girls_singles", "team1_player1": "Asha Verma",
+             "team1_player2": "", "team1_school": "North", "team2_player1": "Bea Okafor",
+             "team2_player2": "", "team2_school": "South", "game1": "21-13",
+             "game2": "21-14", "game3": "", "winning_team": "1", "context": ""},
+            {"row": 2, "category": "mixed_doubles", "team1_player1": "Asha Verma",
+             "team1_player2": "Cal Reyes", "team1_school": "North",
+             "team2_player1": "Bea Okafor", "team2_player2": "Dee Lin",
+             "team2_school": "South", "game1": "21-18", "game2": "19-21",
+             "game3": "21-17", "winning_team": "1", "context": "pals"},
+        ],
+    })
+    assert "Saved 2 of 2 matches." in r.text
+    # Only the league row counts toward meet linkage; the PALs row is excluded.
+    assert "All 1 saved league match(es) linked to recorded meets." in r.text
+
+
+def test_ingest_placings_batch(client):
+    r = client.post("/ingest/placings", json={
+        "date": "2026-08-03",
+        "rows": [
+            {"row": 1, "category": "girls_singles", "school": "North",
+             "player1": "Asha Verma", "player2": "", "placement": "1"},
+            {"row": 2, "category": "girls_doubles", "school": "North",
+             "player1": "Asha Verma", "player2": "", "placement": "1"},
+        ],
+    })
+    assert "Saved 1 of 2 placings." in r.text
+    assert "Row 2: girls_doubles requires player2" in r.text
+
+
+def test_ingest_batch_bad_date(client):
+    # (Jinja escapes the quotes in the message, so assert on the quote-free part.)
+    r = client.post("/ingest/matches", json={"date": "nope", "rows": []})
+    assert "is invalid (expected YYYY-MM-DD)" in r.text
+    r = client.post("/ingest/placings", json={"date": "", "rows": []})
+    assert "is invalid (expected YYYY-MM-DD)" in r.text
+
+
 def test_ingest_match_meet_linking(client):
     # League matches report which meet they belong to.
     client.post("/meets", data={
