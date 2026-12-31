@@ -131,6 +131,12 @@ date,venue,school_a,school_b,score_a,score_b,winner,note
 Scores and winner are optional (useful when the total wasn't recorded); if a
 winner is given it must be one of the two schools. Shown on `/meets`.
 
+League meet scoring: within each event, the first-seeded lineup's winner gets
+3 points, second-seeded 2, third-seeded 1 — five events, so a full meet totals
+30. When lineups are fully recorded but the total wasn't reported, the total
+can be inferred from match results (inferred rows are noted as such in the
+seed file). Meets with only first-seed lineups recorded cannot be inferred.
+
 ### Placings (tournament results)
 
 ```
