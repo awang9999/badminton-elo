@@ -104,15 +104,20 @@
 <div class="card">
   <h3 style="margin-top:0;">Composite rating</h3>
   <p>
-    The composite rating is a weighted average of a player's event ratings,
-    covering only the events they have actually played (weights are renormalized
-    across those). Current placeholder weights:
+    Boys play BS, BD and MX; girls play GS, GD and MX. Each gender's weights
+    sum to the full 100% across those three events. A player's composite is
+    the weighted average of the eligible events they have actually played
+    (weights renormalized across those). Current placeholder weights:
   </p>
   <table>
-    <thead><tr><th>Event</th><th>Weight</th></tr></thead>
+    <thead><tr><th>Event</th><th>Boys</th><th>Girls</th></tr></thead>
     <tbody>
-      {% for c, w in weights.items() %}
-      <tr><td>{{ labels[c] }} ({{ c }})</td><td>{{ w }}</td></tr>
+      {% for c in event_order %}
+      <tr>
+        <td>{{ labels[c] }} ({{ c }})</td>
+        <td>{% if c in weights_boys %}{{ "%.1f%%"|format(weights_boys[c] * 100) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{% if c in weights_girls %}{{ "%.1f%%"|format(weights_girls[c] * 100) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
       {% endfor %}
     </tbody>
   </table>

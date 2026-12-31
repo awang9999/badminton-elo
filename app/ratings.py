@@ -17,13 +17,22 @@ def seed_weight(seed) -> float:
     if seed is None:
         return 1.0
     return SEED_WEIGHTS.get(int(seed), 1.0)
-COMPOSITE_WEIGHTS = {
-    "boys_singles": 0.2,
-    "girls_singles": 0.2,
-    "boys_doubles": 0.15,
-    "girls_doubles": 0.15,
-    "mixed_doubles": 0.3,
+# Boys play BS/BD/MX and girls play GS/GD/MX (boys cannot play GS/GD, girls
+# cannot play BS/BD), so each player is eligible for only three events.
+# Per-gender weights sum to the full 1.0 across those three, keeping the
+# original singles:doubles:mixed emphasis of 4:3:6.
+COMPOSITE_WEIGHTS_BOYS = {
+    "boys_singles": 4 / 13,
+    "boys_doubles": 3 / 13,
+    "mixed_doubles": 6 / 13,
 }
+COMPOSITE_WEIGHTS_GIRLS = {
+    "girls_singles": 4 / 13,
+    "girls_doubles": 3 / 13,
+    "mixed_doubles": 6 / 13,
+}
+# Fallback set (MX-only players, or data with both boys' and girls' events).
+COMPOSITE_WEIGHTS_ALL = {**COMPOSITE_WEIGHTS_BOYS, **COMPOSITE_WEIGHTS_GIRLS}
 
 
 def expected_score(rating: float, opp_rating: float) -> float:
@@ -116,13 +125,28 @@ def recompute_all(conn) -> dict:
 
 
 def composite_rating(ratings: dict[str, float]) -> float | None:
-    """Weighted average over the categories present, weights renormalized."""
+    """Weighted average over eligible events present, weights renormalized.
+
+    Eligibility is gender-based: boys play BS/BD/MX, girls play GS/GD/MX.
+    It is inferred from the gendered events (BS/BD vs GS/GD) a player has
+    ratings in; mixed doubles is always eligible. Data containing both
+    boys' and girls' events falls back to blending everything present.
+    """
     if not ratings:
         return None
-    total_w = sum(COMPOSITE_WEIGHTS[c] for c in ratings if c in COMPOSITE_WEIGHTS)
+    has_boys = bool(ratings.keys() & {"boys_singles", "boys_doubles"})
+    has_girls = bool(ratings.keys() & {"girls_singles", "girls_doubles"})
+    if has_boys and not has_girls:
+        weights = COMPOSITE_WEIGHTS_BOYS
+    elif has_girls and not has_boys:
+        weights = COMPOSITE_WEIGHTS_GIRLS
+    else:
+        weights = COMPOSITE_WEIGHTS_ALL
+    present = {c: r for c, r in ratings.items() if c in weights}
+    total_w = sum(weights[c] for c in present)
     if total_w == 0:
         return None
-    return sum(r * COMPOSITE_WEIGHTS[c] for c, r in ratings.items() if c in COMPOSITE_WEIGHTS) / total_w
+    return sum(r * weights[c] for c, r in present.items()) / total_w
 
 
 def get_ratings_by_player(conn) -> dict[int, dict[str, float]]:

@@ -13,7 +13,8 @@ from app.players import (
     MergeError, find_players_by_name, merge_players, merge_preview,
 )
 from app.ratings import (
-    COMPOSITE_WEIGHTS,
+    COMPOSITE_WEIGHTS_BOYS,
+    COMPOSITE_WEIGHTS_GIRLS,
     K_FACTOR,
     START_RATING,
     composite_rating,
@@ -654,7 +655,9 @@ async def ingest_match(
 def how_it_works(request: Request):
     return _render(request, "how_it_works.html",
                    start_rating=START_RATING, k_factor=K_FACTOR,
-                   weights=COMPOSITE_WEIGHTS, labels=EVENT_LABELS)
+                   weights_boys=COMPOSITE_WEIGHTS_BOYS,
+                   weights_girls=COMPOSITE_WEIGHTS_GIRLS,
+                   event_order=CATEGORIES, labels=EVENT_LABELS)
 
 
 @app.get("/healthz")

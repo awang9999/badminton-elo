@@ -53,8 +53,10 @@ notes for contributors:
   scoring. Games with no recorded lineup (e.g. invitational matches) count
   fully. Scores within a match don't affect movement (no point-differential
   weighting — that's a candidate future enhancement).
-- **Composite** = weighted average over the events a player has played (weights
-  renormalized), currently placeholders in `COMPOSITE_WEIGHTS`.
+- **Composite** = weighted average over the eligible events a player has
+  played (weights renormalized). Boys play BS/BD/MX, girls play GS/GD/MX;
+  per-gender weights (4:3:6) sum to the full 1.0 in
+  `COMPOSITE_WEIGHTS_BOYS` / `COMPOSITE_WEIGHTS_GIRLS`. Placeholders for now.
 
 ## Project structure
 
@@ -188,8 +190,8 @@ are reported individually, never silently dropped.
 - **One validation path**: manual form entries and CSV rows both go through
   `ingest_row()` in `app/ingest.py`. Don't add validation anywhere else.
 - **Tunable constants** live at the top of `app/ratings.py` (`START_RATING`,
-  `K_FACTOR`, `COMPOSITE_WEIGHTS`). The `/how-it-works` page reads them, so it
-  stays in sync automatically.
+  `K_FACTOR`, `COMPOSITE_WEIGHTS_BOYS`/`_GIRLS`). The `/how-it-works` page
+  reads them, so it stays in sync automatically.
 - **Event labels/abbreviations** (BS, GS, BD, GD, MX) are in `EVENT_LABELS` in
   `app/main.py`.
 - Routes render templates via `_render()`; HTMX partials live in

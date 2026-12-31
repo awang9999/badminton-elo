@@ -6,7 +6,6 @@ import pytest
 from app.db import get_connection, init_db
 from app.ingest import ingest_csv
 from app.ratings import (
-    COMPOSITE_WEIGHTS,
     START_RATING,
     composite_rating,
     expected_score,
@@ -180,9 +179,25 @@ def test_composite_renormalization():
     assert composite_rating({"boys_singles": 1600.0}) == pytest.approx(1600.0)
     # Two categories: weighted by renormalized weights.
     comp = composite_rating({"boys_singles": 1600.0, "boys_doubles": 1400.0})
-    expected = (1600 * 0.2 + 1400 * 0.15) / 0.35
+    expected = (1600 * 4 + 1400 * 3) / 7  # boys' 4:3 weights, renormalized
     assert comp == pytest.approx(expected)
     assert composite_rating({}) is None
+
+
+def test_composite_gender_eligibility():
+    # Boys: BS/BD/MX at 4:3:6 — the full weight budget across eligible events.
+    comp = composite_rating({"boys_singles": 1600.0, "boys_doubles": 1500.0,
+                             "mixed_doubles": 1550.0})
+    assert comp == pytest.approx((4 * 1600 + 3 * 1500 + 6 * 1550) / 13)
+    # Girls mirror with their own events.
+    comp = composite_rating({"girls_singles": 1600.0, "girls_doubles": 1500.0,
+                             "mixed_doubles": 1550.0})
+    assert comp == pytest.approx((4 * 1600 + 3 * 1500 + 6 * 1550) / 13)
+    # MX-only player: composite is the MX rating.
+    assert composite_rating({"mixed_doubles": 1520.0}) == pytest.approx(1520.0)
+    # Data with both boys' and girls' events falls back to blending all present.
+    comp = composite_rating({"boys_singles": 1500.0, "girls_singles": 1600.0})
+    assert comp == pytest.approx(1550.0)  # equal weights -> plain average
 
 
 def test_wl_records(tmp_path, conn):
