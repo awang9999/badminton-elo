@@ -74,9 +74,9 @@ committable and testable.
 - **Acceptance**: merging two variant-name players consolidates their matches and ratings; ingest of a near-duplicate name prints a warning.
 
 ## Task P2: Predicted win probability on Compare page
-- [ ] Compute E = 1/(1+10^((rb-ra)/400)) for the selected category when both players have ratings
-- [ ] Display as percentage bar ("Asha 68% — Bea 32%"); hidden when ratings missing
-- [ ] Tests: hand-computed probabilities
+- [x] Compute E = 1/(1+10^((rb-ra)/400)) for the selected category when both players have ratings
+- [x] Display as percentage bar ("Asha 68% — Bea 32%"); hidden when ratings missing
+- [x] Tests: hand-computed probabilities
 - **Acceptance**: compare page shows predicted outcome for any two rated players.
 
 ## Task P3: Movers page (rating trends over a date range)

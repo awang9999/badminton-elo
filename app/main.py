@@ -257,12 +257,15 @@ def compare(request: Request, a: int = 0, b: int = 0, category: str = ""):
         conn.close()
 
     gap = None
+    prob_a = None
     if category in ra and category in rb:
         gap = round(ra[category] - rb[category], 1)
+        prob_a = round(expected_score(ra[category], rb[category]) * 100)
     return _render(
         request, "compare.html", pa=pa, pb=pb, ratings_a=ra, ratings_b=rb,
         composite_a=composite_rating(ra), composite_b=composite_rating(rb),
-        category=category, gap=gap, categories=CATEGORIES, labels=EVENT_LABELS,
+        category=category, gap=gap, prob_a=prob_a,
+        categories=CATEGORIES, labels=EVENT_LABELS,
         chart={"labels": dates,
                "a": [ha.get(d) for d in dates],
                "b": [hb.get(d) for d in dates]},

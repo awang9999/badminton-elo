@@ -1,8 +1,19 @@
+import csv
+
 import pytest
 from fastapi.testclient import TestClient
 
 import app.db as db_module
+from app.ingest import ingest_csv
 from app.main import app
+from app.ratings import expected_score, get_ratings_by_player, recompute_all
+
+COMPARE_HEADER = [
+    "date", "category",
+    "team1_player1", "team1_player2", "team1_school",
+    "team2_player1", "team2_player2", "team2_school",
+    "game1", "game2", "game3", "winning_team",
+]
 
 
 @pytest.fixture
@@ -128,6 +139,59 @@ def test_manual_match_doubles_valid(client):
     assert r.status_code == 200
     assert "Match saved" in r.text
     assert "Created 4 new player" in r.text
+
+
+def _seed_compare_clients(client, tmp_path):
+    """Alpha wins twice (vs Gamma), Beta wins once (vs Delta): Alpha rated higher."""
+    p = tmp_path / "prob.csv"
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(COMPARE_HEADER)
+        w.writerow(["2026-01-01", "boys_singles", "Alpha", "", "S", "Gamma", "", "S", "21-10", "21-10", "", "1"])
+        w.writerow(["2026-01-02", "boys_singles", "Alpha", "", "S", "Gamma", "", "S", "21-10", "21-10", "", "1"])
+        w.writerow(["2026-01-01", "boys_singles", "Beta", "", "S", "Delta", "", "S", "21-10", "21-10", "", "1"])
+    conn = db_module.get_connection()
+    db_module.init_db(conn)
+    ingest_csv(conn, p)
+    recompute_all(conn)
+    ids = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM players")}
+    conn.close()
+    return ids["Alpha"], ids["Beta"]
+
+
+def test_compare_predicts_outcome(client, tmp_path):
+    alpha, beta = _seed_compare_clients(client, tmp_path)
+    conn = db_module.get_connection()
+    ratings = get_ratings_by_player(conn)
+    conn.close()
+    ra = ratings[alpha]["boys_singles"]
+    rb = ratings[beta]["boys_singles"]
+    assert ra > rb  # Alpha won twice, Beta once
+    expected_pct = round(expected_score(ra, rb) * 100)
+
+    r = client.get(f"/compare?a={alpha}&b={beta}&category=boys_singles")
+    assert r.status_code == 200
+    assert "Predicted outcome" in r.text
+    assert f"{expected_pct}% win probability" in r.text
+
+
+def test_compare_equal_ratings_predicts_fifty(client, tmp_path):
+    # Both win exactly one match vs fresh opponents -> both 1516 -> 50%.
+    p = tmp_path / "fifty.csv"
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(COMPARE_HEADER)
+        w.writerow(["2026-01-01", "girls_singles", "EvenA", "", "S", "FoeA", "", "S", "21-10", "21-10", "", "1"])
+        w.writerow(["2026-01-01", "girls_singles", "EvenB", "", "S", "FoeB", "", "S", "21-10", "21-10", "", "1"])
+    conn = db_module.get_connection()
+    db_module.init_db(conn)
+    ingest_csv(conn, p)
+    recompute_all(conn)
+    ids = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM players")}
+    conn.close()
+
+    r = client.get(f"/compare?a={ids['EvenA']}&b={ids['EvenB']}&category=girls_singles")
+    assert "50% win probability" in r.text
 
 
 def test_how_it_works_page(client):

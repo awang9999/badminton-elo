@@ -31,6 +31,25 @@
   </div>
 </div>
 
+{% if prob_a is not none %}
+<div class="card">
+  <h3 style="margin-top:0;">Predicted outcome — {{ labels[category] }}</h3>
+  <div style="display:flex; justify-content:space-between; margin-bottom:0.4rem;">
+    <strong>{{ pa.name }}</strong>
+    <strong>{{ pb.name }}</strong>
+  </div>
+  <div style="display:flex; height:24px; border-radius:6px; overflow:hidden; border:1px solid var(--line);">
+    <div style="width:{{ prob_a }}%; background:var(--accent);"></div>
+    <div style="width:{{ 100 - prob_a }}%; background:#b3452f;"></div>
+  </div>
+  <div style="display:flex; justify-content:space-between; margin-top:0.4rem;" class="muted">
+    <span>{{ prob_a }}% win probability</span>
+    <span>{{ 100 - prob_a }}%</span>
+  </div>
+  <p class="muted" style="margin-bottom:0;">From current Elo ratings ({{ ratings_a[category]|round(1) }} vs {{ ratings_b[category]|round(1) }}).</p>
+</div>
+{% endif %}
+
 <div class="card">
   <canvas id="compareChart" height="90"></canvas>
 </div>
