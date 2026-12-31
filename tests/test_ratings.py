@@ -8,6 +8,7 @@ from app.ingest import ingest_csv
 from app.ratings import (
     START_RATING,
     composite_rating,
+    dominance_factor,
     expected_score,
     get_ratings_by_player,
     get_wl_records,
@@ -57,7 +58,7 @@ def test_seed_weighting(tmp_path, conn):
             ("A", "B", "1"), ("C", "D", "2"), ("E", "F", "3"), ("G", "H", ""),
         ]):
             w.writerow([f"2026-01-0{i + 1}", "boys_singles", winner, "", "S",
-                        loser, "", "S", "21-10", "21-10", "", "1", seed])
+                        loser, "", "S", "21-13", "21-14", "", "1", seed])
     ingest_csv(conn, p)
     recompute_all(conn)
     ratings = get_ratings_by_player(conn)
@@ -81,7 +82,7 @@ def test_seed_weighting_doubles(tmp_path, conn):
         w = csv.writer(f)
         w.writerow(header)
         w.writerow(["2026-01-01", "boys_doubles", "A", "B", "S", "C", "D", "S",
-                    "21-10", "21-10", "", "1", "2"])
+                    "21-13", "21-14", "", "1", "2"])
     ingest_csv(conn, p)
     recompute_all(conn)
     ratings = get_ratings_by_player(conn)
@@ -96,7 +97,7 @@ def test_two_against_one_doubles(tmp_path, conn):
     # Short-handed doubles team: the side of one is represented by that
     # player's rating alone; both opponents update against the pair average.
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "boys_doubles", "A", "B", "S", "C", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_doubles", "A", "B", "S", "C", "", "S", "21-13", "21-14", "", "1"],
     ])
     recompute_all(conn)
     ratings = get_ratings_by_player(conn)
@@ -134,7 +135,7 @@ def test_tier_match_asymmetric_weights(tmp_path, conn):
     # amplified (1.2 × 16 = 19.2) and the loss dampened (0.8 × 16 = 12.8).
     got = _tier_ratings(tmp_path, conn, [
         ["2026-01-01", "boys_singles", "A Win", "", "X",
-         "B Loss", "", "X", "21-10", "21-10", "", "1", "", "ccs"],
+         "B Loss", "", "X", "21-13", "21-14", "", "1", "", "ccs"],
     ])
     assert got["A Win"] == pytest.approx(1519.2)
     assert got["B Loss"] == pytest.approx(1487.2)
@@ -147,9 +148,9 @@ def test_tier_weights_scale_with_level(tmp_path, conn):
     #   NorCal (1.3/0.7): win +20.8, loss -11.2
     got = _tier_ratings(tmp_path, conn, [
         ["2026-01-01", "boys_singles", "P Win", "", "X",
-         "Q Loss", "", "X", "21-10", "21-10", "", "1", "", "pals"],
+         "Q Loss", "", "X", "21-13", "21-14", "", "1", "", "pals"],
         ["2026-01-02", "boys_singles", "R Win", "", "X",
-         "S Loss", "", "X", "21-10", "21-10", "", "1", "", "norcal"],
+         "S Loss", "", "X", "21-13", "21-14", "", "1", "", "norcal"],
     ])
     assert got["P Win"] == pytest.approx(1517.6)
     assert got["Q Loss"] == pytest.approx(1485.6)
@@ -161,7 +162,7 @@ def test_untiered_matches_stay_symmetric(tmp_path, conn):
     # No seed, no tier: full weight both sides — winner +16, loser −16.
     write_and_ingest(tmp_path, conn, [
         ["2026-01-01", "boys_singles", "C One", "", "X", "D One", "", "X",
-         "21-10", "21-10", "", "1"],
+         "21-13", "21-14", "", "1"],
     ])
     recompute_all(conn)
     got = {r["name"]: r["rating"] for r in conn.execute(
@@ -173,7 +174,7 @@ def test_untiered_matches_stay_symmetric(tmp_path, conn):
 def test_singles_hand_computed(tmp_path, conn):
     # Equal ratings: winner gains K*0.5 = 16, loser loses 16.
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-13", "21-14", "", "1"],
     ])
     recompute_all(conn)
     ratings = get_ratings_by_player(conn)
@@ -186,8 +187,8 @@ def test_singles_hand_computed(tmp_path, conn):
 def test_singles_upset_bigger_gain(tmp_path, conn):
     # A wins twice. First win: +16 (even). Second win vs higher-rated B: smaller gain.
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
-        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-13", "21-14", "", "1"],
+        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-13", "21-14", "", "1"],
     ])
     recompute_all(conn)
     ratings = get_ratings_by_player(conn)
@@ -201,7 +202,7 @@ def test_singles_upset_bigger_gain(tmp_path, conn):
 def test_doubles_symmetry(tmp_path, conn):
     # Both teams start at 1500: winners +16 each, losers -16 each.
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "boys_doubles", "A", "B", "S", "C", "D", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_doubles", "A", "B", "S", "C", "D", "S", "21-13", "21-14", "", "1"],
     ])
     recompute_all(conn)
     ratings = get_ratings_by_player(conn)
@@ -216,8 +217,8 @@ def test_doubles_symmetry(tmp_path, conn):
 
 def test_history_snapshots(tmp_path, conn):
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
-        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-13", "21-14", "", "1"],
+        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-13", "21-14", "", "1"],
     ])
     recompute_all(conn)
     rows = conn.execute(
@@ -255,8 +256,8 @@ def test_composite_gender_eligibility():
 
 def test_wl_records(tmp_path, conn):
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
-        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "2"],
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "21-13", "21-14", "", "1"],
+        ["2026-01-02", "boys_singles", "A", "", "S", "B", "", "S", "21-13", "21-14", "", "2"],
     ])
     wl = get_wl_records(conn)
     assert wl[1]["boys_singles"] == (1, 1)
@@ -275,3 +276,49 @@ def test_sample_csv_deterministic(tmp_path, conn):
     for cats in r1.values():
         for rating in cats.values():
             assert 1300 < rating < 1700
+
+def test_dominance_factor_unit():
+    # Result-only / missing scores: face value.
+    assert dominance_factor([]) == 1.0
+    # Median season margin (+15): factor 1.0.
+    assert dominance_factor(["21-13", "21-14"]) == pytest.approx(1.0)
+    # Blowout (+32): 1 + (32-15)/40 = 1.425.
+    assert dominance_factor(["21-5", "21-5"]) == pytest.approx(1.425)
+    # Ceiling clamp: 21-0, 21-0 -> +42 -> 1.675 -> 1.5.
+    assert dominance_factor(["21-0", "21-0"]) == pytest.approx(1.5)
+    # Nail-biter 2-1 (+2): 0.675.
+    assert dominance_factor(["21-19", "19-21", "21-19"]) == pytest.approx(0.675)
+    # Floor clamp: winner outscored overall (-2): 0.575 -> 0.6.
+    assert dominance_factor(["21-19", "15-21", "21-19"]) == pytest.approx(0.6)
+
+
+def test_dominance_moves_ratings(tmp_path, conn):
+    # Two matches at equal ratings: the blowout moves both sides further.
+    write_and_ingest(tmp_path, conn, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S",
+         "21-5", "21-5", "", "1"],
+        ["2026-01-02", "boys_singles", "C", "", "S", "D", "", "S",
+         "21-19", "19-21", "21-19", "1"],
+    ])
+    recompute_all(conn)
+    got = {r["name"]: r["rating"] for r in conn.execute(
+        "SELECT p.name, r.rating FROM ratings r JOIN players p ON p.id = r.player_id")}
+    # Blowout: factor 1.425 -> winner +22.8, loser -22.8.
+    assert got["A"] == pytest.approx(1522.8)
+    assert got["B"] == pytest.approx(1477.2)
+    # Nail-biter: factor 0.675 -> winner +10.8, loser -10.8.
+    assert got["C"] == pytest.approx(1510.8)
+    assert got["D"] == pytest.approx(1489.2)
+    assert got["A"] - 1500 > got["C"] - 1500  # decisive wins move more
+
+
+def test_result_only_match_moves_base(tmp_path, conn):
+    # No scores reported (walkover/retirement): factor 1.0, base deltas.
+    write_and_ingest(tmp_path, conn, [
+        ["2026-01-01", "boys_singles", "A", "", "S", "B", "", "S", "", "", "", "1"],
+    ])
+    recompute_all(conn)
+    got = {r["name"]: r["rating"] for r in conn.execute(
+        "SELECT p.name, r.rating FROM ratings r JOIN players p ON p.id = r.player_id")}
+    assert got["A"] == pytest.approx(1516.0)
+    assert got["B"] == pytest.approx(1484.0)

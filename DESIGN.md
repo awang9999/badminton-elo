@@ -114,10 +114,15 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 - Processing order: all matches sorted by date (stable, file order breaks ties).
 - Singles events: standard Elo — expected score from rating difference;
   symmetric update for league matches, asymmetric for invitational tiers.
+- Point differential: a clamped factor from the total-point margin scales both
+  sides' movement (`dominance_factor`: center 15, scale 40, bounds [0.6, 1.5]);
+  matches without reported scores move at face value.
 - Doubles events: opposing team's expected score is computed from the two
   opponents' **average** rating; both teammates update symmetrically against it.
-- Optional (flag as stretch): point-differential weighting, e.g. multiply K by
-  (1 + (points_won - points_lost)/100) capped at 1.5x.
+- Implemented: point-differential weighting — `dominance_factor` scales both
+  sides by the total-point margin (winner's points minus loser's), centered on
+  the season median (~15), swinging 1.0 per 40 points, clamped to [0.6, 1.5];
+  result-only matches (walkovers, retirements) move at face value.
 - Doubles head-to-head comes for free now that all four players are stored.
 - Composite: weighted average of the player's event ratings, placeholder
   weights `{boys_singles: 0.2, girls_singles: 0.2, boys_doubles: 0.15,

@@ -53,9 +53,9 @@ notes for contributors:
   second-seed by 2/3, third-seed by 1/3 — mirroring the league's 3/2/1 meet
   scoring. Invitational matches (a tier instead of a lineup) are weighted
   asymmetrically by level — PALs ×1.1/×0.9, CCS ×1.2/×0.8, NorCal ×1.3/×0.7
-  (win/loss) — they require significant filtering to enter. Scores within a
-  match don't affect movement (no point-differential weighting — that's a
-  candidate future enhancement).
+  (win/loss) — they require significant filtering to enter. Point-differential
+  weighting scales both sides by how decisive the match was (see
+  `dominance_factor` in `app/ratings.py`).
 - **Composite** = weighted average over the eligible events a player has
   played (weights renormalized). Boys play BS/BD/MX, girls play GS/GD/MX;
   per-gender weights (40/30/30) sum to the full 1.0 in

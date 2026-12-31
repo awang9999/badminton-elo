@@ -15,10 +15,15 @@ from app.players import (
 from app.ratings import (
     COMPOSITE_WEIGHTS_BOYS,
     COMPOSITE_WEIGHTS_GIRLS,
+    DIFF_CENTER,
+    DIFF_MAX,
+    DIFF_MIN,
+    DIFF_SCALE,
     K_FACTOR,
     START_RATING,
     TIER_WEIGHTS,
     composite_rating,
+    dominance_factor,
     expected_score,
     get_ratings_by_player,
     get_wl_records,
@@ -676,12 +681,22 @@ async def ingest_match(
 
 @app.get("/how-it-works", response_class=HTMLResponse)
 def how_it_works(request: Request):
+    examples = [
+        ("21-5, 21-5 — blowout", ["21-5", "21-5"]),
+        ("21-13, 21-14 — typical margin", ["21-13", "21-14"]),
+        ("21-19, 19-21, 21-19 — nail-biter", ["21-19", "19-21", "21-19"]),
+        ("no scores reported (walkover, retirement)", []),
+    ]
     return _render(request, "how_it_works.html",
                    start_rating=START_RATING, k_factor=K_FACTOR,
                    weights_boys=COMPOSITE_WEIGHTS_BOYS,
                    weights_girls=COMPOSITE_WEIGHTS_GIRLS,
                    event_order=CATEGORIES, labels=EVENT_LABELS,
-                   tier_weights=TIER_WEIGHTS, tier_labels=TIER_LABELS)
+                   tier_weights=TIER_WEIGHTS, tier_labels=TIER_LABELS,
+                   diff_center=DIFF_CENTER, diff_scale=DIFF_SCALE,
+                   diff_min=DIFF_MIN, diff_max=DIFF_MAX,
+                   diff_examples=[(label, dominance_factor(games))
+                                  for label, games in examples])
 
 
 @app.get("/healthz")

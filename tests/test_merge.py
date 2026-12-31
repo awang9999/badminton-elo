@@ -36,10 +36,10 @@ def write_and_ingest(tmp_path, conn, rows, name="m.csv"):
 def test_merge_moves_matches_and_recomputes(tmp_path, conn):
     # "Bianca Iong" and "Bianca Long" are the same person, split across two files.
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "girls_singles", "Bianca Iong", "", "C", "Other Guy", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "girls_singles", "Bianca Iong", "", "C", "Other Guy", "", "S", "21-13", "21-14", "", "1"],
     ], name="a.csv")
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-02", "girls_singles", "Bianca Long", "", "C", "Third Guy", "", "S", "21-5", "21-5", "", "1"],
+        ["2026-01-02", "girls_singles", "Bianca Long", "", "C", "Third Guy", "", "S", "21-13", "21-14", "", "1"],
     ], name="b.csv")
     recompute_all(conn)
 
@@ -72,7 +72,7 @@ def test_merge_moves_matches_and_recomputes(tmp_path, conn):
 def test_merge_degenerate_detection(tmp_path, conn):
     # Same person listed on opposing teams in one match -> degenerate after merge.
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "girls_singles", "Bianca Iong", "", "C", "Bianca Long", "", "C", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "girls_singles", "Bianca Iong", "", "C", "Bianca Long", "", "C", "21-13", "21-14", "", "1"],
     ])
     recompute_all(conn)
     iong = find_player_by_name(conn, "Bianca Iong")
@@ -90,7 +90,7 @@ def test_merge_degenerate_detection(tmp_path, conn):
 
 def test_merge_validation(tmp_path, conn):
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "girls_singles", "A", "", "S", "B", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "girls_singles", "A", "", "S", "B", "", "S", "21-13", "21-14", "", "1"],
     ])
     a = find_player_by_name(conn, "A")
     with pytest.raises(MergeError):
@@ -101,22 +101,22 @@ def test_merge_validation(tmp_path, conn):
 
 def test_duplicate_warning_on_ingest(tmp_path, conn):
     report = write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "girls_singles", "Bianca Iong", "", "C", "X", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "girls_singles", "Bianca Iong", "", "C", "X", "", "S", "21-13", "21-14", "", "1"],
     ])
     assert report.ok
     assert report.warnings == []  # first sighting: nothing to compare against
     report2 = write_and_ingest(tmp_path, conn, [
-        ["2026-01-02", "girls_singles", "Bianca Long", "", "C", "Y", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-02", "girls_singles", "Bianca Long", "", "C", "Y", "", "S", "21-13", "21-14", "", "1"],
     ], name="b.csv")
     assert any("Bianca Iong" in w and "Bianca Long" in w for w in report2.warnings)
 
 
 def test_no_warning_for_clearly_different_names(tmp_path, conn):
     write_and_ingest(tmp_path, conn, [
-        ["2026-01-01", "girls_singles", "Bianca Iong", "", "C", "X", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-01", "girls_singles", "Bianca Iong", "", "C", "X", "", "S", "21-13", "21-14", "", "1"],
     ])
     report = write_and_ingest(tmp_path, conn, [
-        ["2026-01-02", "girls_singles", "Totally Different", "", "C", "Y", "", "S", "21-10", "21-10", "", "1"],
+        ["2026-01-02", "girls_singles", "Totally Different", "", "C", "Y", "", "S", "21-13", "21-14", "", "1"],
     ], name="b.csv")
     assert report.warnings == []
 
@@ -136,7 +136,7 @@ def test_merge_route_flow(client):
         "team1_player1": "", "team1_player2": "",
         "team2_player1": "Somebody", "team2_player2": "",
         "team1_school": "C", "team2_school": "S",
-        "game1": "21-10", "game2": "21-10", "game3": "", "winning_team": "1",
+        "game1": "21-13", "game2": "21-14", "game3": "", "winning_team": "1",
     }
     client.post("/ingest/match", data={**base, "team1_player1": "Bianca Iong"})
     client.post("/ingest/match", data={**base, "date": "2026-03-02",

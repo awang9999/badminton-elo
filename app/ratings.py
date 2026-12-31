@@ -22,6 +22,16 @@ TIER_WEIGHTS = {
     "ccs": (1.2, 0.8),
     "norcal": (1.3, 0.7),
 }
+# Point-differential (dominance) weighting: how decisively a match was won
+# scales both sides' movement. Calibrated to the season's margin distribution
+# (median total-point margin ~= 15): a typical match moves ~= its base
+# weight, every 40 points of margin swings the factor by 1.0, clamped so no
+# match moves more than 1.5x or less than 0.6x base. Matches without
+# reported scores (walkovers, retirements, result-only rows) get 1.0.
+DIFF_CENTER = 15.0
+DIFF_SCALE = 40.0
+DIFF_MIN = 0.6
+DIFF_MAX = 1.5
 
 
 def seed_weight(seed) -> float:
@@ -46,10 +56,29 @@ def match_weights(match) -> tuple[float, float]:
     return w, w
 
 
-def _side_delta(w_win: float, w_loss: float, score: float, expected: float) -> float:
+def dominance_factor(games: list[str]) -> float:
+    """Margin multiplier from game scores; 1.0 when no scores are reported.
+
+    Game strings are stored from the match winner's perspective (winner's
+    score first), so the margin is the winner's total points minus the
+    loser's total. Bounded to [DIFF_MIN, DIFF_MAX].
+    """
+    if not games:
+        return 1.0
+    try:
+        wp = sum(int(g.split("-")[0]) for g in games)
+        lp = sum(int(g.split("-")[1]) for g in games)
+    except (ValueError, IndexError):
+        return 1.0
+    f = 1.0 + ((wp - lp) - DIFF_CENTER) / DIFF_SCALE
+    return max(DIFF_MIN, min(DIFF_MAX, f))
+
+
+def _side_delta(w_win: float, w_loss: float, score: float, expected: float,
+                factor: float = 1.0) -> float:
     """One side's rating update: win weight if it won, loss weight if it lost."""
     w = w_win if score == 1.0 else w_loss
-    return w * K_FACTOR * (score - expected)
+    return w * K_FACTOR * factor * (score - expected)
 # Boys play BS/BD/MX and girls play GS/GD/MX (boys cannot play GS/GD, girls
 # cannot play BS/BD), so each player is eligible for only three events.
 # Per-gender weights sum to the full 1.0 across those three: singles carry
@@ -122,24 +151,27 @@ def recompute_all(conn) -> dict:
             played.setdefault(pid, set()).add(category)
 
         # Winner and loser deltas: league matches use the same weight on both
-        # sides; invitational tiers amplify wins and dampen losses.
+        # sides; invitational tiers amplify wins and dampen losses. The
+        # point-differential factor scales both sides together.
         w_win, w_loss = match_weights(match)
         score1 = 1.0 if match["winning_team"] == 1 else 0.0
+        diff_f = dominance_factor(
+            [g for g in (match["g1"], match["g2"], match["g3"]) if g])
 
         # Doubles/mixed: opponents are represented by their average rating.
         if len(team1) == 1 and len(team2) == 1:
             r1 = current[(team1[0], category)]
             r2 = current[(team2[0], category)]
             e1 = expected_score(r1, r2)
-            delta1 = _side_delta(w_win, w_loss, score1, e1)
-            delta2 = _side_delta(w_win, w_loss, 1.0 - score1, 1.0 - e1)
+            delta1 = _side_delta(w_win, w_loss, score1, e1, diff_f)
+            delta2 = _side_delta(w_win, w_loss, 1.0 - score1, 1.0 - e1, diff_f)
             updates = [(team1[0], delta1), (team2[0], delta2)]
         else:
             avg2 = sum(current[(p, category)] for p in team2) / len(team2)
             avg1 = sum(current[(p, category)] for p in team1) / len(team1)
             e1 = expected_score(avg1, avg2)
-            delta1 = _side_delta(w_win, w_loss, score1, e1)
-            delta2 = _side_delta(w_win, w_loss, 1.0 - score1, 1.0 - e1)
+            delta1 = _side_delta(w_win, w_loss, score1, e1, diff_f)
+            delta2 = _side_delta(w_win, w_loss, 1.0 - score1, 1.0 - e1, diff_f)
             updates = [(p, delta1) for p in team1] + [(p, delta2) for p in team2]
 
         for pid, d in updates:
