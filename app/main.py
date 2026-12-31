@@ -6,6 +6,9 @@ from fastapi import FastAPI, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from app.auth import (COOKIE, MAX_AGE, AuthMiddleware, auth_enabled,
+                      check_credentials, current_user, make_session_cookie,
+                      safe_next)
 from app.db import get_connection, init_db
 from app.ingest import ingest_csv, ingest_placing_row, ingest_row, validate_meet_row
 from app.ingest import DATE_RE, ingest_auto
@@ -31,6 +34,7 @@ from app.ratings import (
 )
 
 app = FastAPI(title="Badminton Elo Rankings")
+app.add_middleware(AuthMiddleware)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 CATEGORIES = ["boys_singles", "girls_singles", "boys_doubles", "girls_doubles", "mixed_doubles"]
 EVENT_LABELS = {
@@ -979,6 +983,40 @@ def how_it_works(request: Request):
                    diff_min=DIFF_MIN, diff_max=DIFF_MAX,
                    diff_examples=[(label, dominance_factor(games))
                                   for label, games in examples])
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = ""):
+    if not auth_enabled():
+        return RedirectResponse("/", status_code=303)
+    if current_user(request):
+        return RedirectResponse(safe_next(next), status_code=303)
+    return _render(request, "login.html", next=next, error="")
+
+
+@app.post("/login", response_class=HTMLResponse)
+async def login_submit(request: Request):
+    if not auth_enabled():
+        return RedirectResponse("/", status_code=303)
+    form = await request.form()
+    username = (form.get("username") or "").strip()
+    password = form.get("password") or ""
+    next_url = safe_next(form.get("next"))
+    if check_credentials(username, password):
+        response = RedirectResponse(next_url, status_code=303)
+        response.set_cookie(COOKIE, make_session_cookie(username),
+                            max_age=MAX_AGE, httponly=True, samesite="lax",
+                            secure=request.url.scheme == "https")
+        return response
+    return _render(request, "login.html", next=next_url,
+                   error="Incorrect username or password.")
+
+
+@app.get("/logout")
+def logout(request: Request):
+    response = RedirectResponse("/login", status_code=303)
+    response.delete_cookie(COOKIE)
+    return response
 
 
 @app.get("/healthz")

@@ -54,6 +54,46 @@ def test_leaderboard_composite_shows_aggregated_wl(client):
     assert "4–0" not in r2.text
 
 
+def test_site_auth_disabled_by_default(client):
+    # No HS_AUTH_* env vars -> the site runs open (local dev / tests).
+    r = client.get("/")
+    assert r.status_code == 200
+
+
+def test_site_auth_login_flow(client, monkeypatch):
+    monkeypatch.setenv("HS_AUTH_USER", "coach")
+    monkeypatch.setenv("HS_AUTH_PASS", "s3cret-pass")
+    monkeypatch.setenv("HS_SECRET", "test-secret")
+    # Unauthenticated -> redirect to login, remembering the target.
+    r = client.get("/movers", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"].startswith("/login?next=")
+    # HTMX requests get 401 + HX-Redirect instead of a 303.
+    r = client.get("/movers", headers={"HX-Request": "true"}, follow_redirects=False)
+    assert r.status_code == 401
+    assert "HX-Redirect" in r.headers
+    # Login page renders.
+    r = client.get("/login")
+    assert "Sign in" in r.text
+    # Wrong password -> re-render with error, no session.
+    r = client.post("/login", data={"username": "coach", "password": "nope",
+                                    "next": "/movers"}, follow_redirects=False)
+    assert r.status_code == 200
+    assert "Incorrect username or password" in r.text
+    # Correct credentials -> cookie + redirect to the remembered target.
+    r = client.post("/login", data={"username": "coach", "password": "s3cret-pass",
+                                    "next": "/movers"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/movers"
+    # The session cookie grants access.
+    assert client.get("/movers").status_code == 200
+    # Logout clears it.
+    r = client.get("/logout", follow_redirects=False)
+    assert r.status_code == 303
+    r = client.get("/movers", follow_redirects=False)
+    assert r.status_code == 303
+
+
 def test_ingest_page_batch_grids(client):
     r = client.get("/ingest")
     assert r.status_code == 200

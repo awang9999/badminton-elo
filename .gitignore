@@ -6,4 +6,5 @@ data/uploads/
 data/matches_*.csv
 data/meets_*.csv
 data/placings_*.csv
+data/secret_key
 .pytest_cache/

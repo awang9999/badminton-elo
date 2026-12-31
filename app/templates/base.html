@@ -54,6 +54,10 @@
       <a href="/schools">Schools</a>
       <a href="/ingest">Ingest</a>
       <a href="/how-it-works">How Ratings Work</a>
+      {% if request.state.user %}
+      <span class="muted" style="margin-left: 0.6rem;">{{ request.state.user }}</span>
+      <a href="/logout">Log out</a>
+      {% endif %}
     </nav>
     <div class="searchbox">
       <input type="text" placeholder="Search players…"
