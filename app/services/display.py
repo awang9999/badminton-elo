@@ -68,6 +68,7 @@ def match_display(names: dict, meet_index: dict, match,
             meet = meet_index.get((match["date"], pair))
         source = (f"Meet: {meet[0]} vs {meet[1]}" if meet else "League")
     return {
+        "id": match["id"],
         "date": match["date"], "category": match["category"],
         "teams": f"{t1} vs {t2}",
         "score": ", ".join(games) if games else "not reported",

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ table }} — Raw data — Badminton Elo{% endblock %}
+{% block content %}
+<h1>{{ table }}
+  <span class="muted" style="font-size: 1rem;">({{ total }} rows)</span>
+</h1>
+<p class="muted"><a href="/admin/data">← all tables</a></p>
+
+<div class="card">
+  <div class="table-scroll"><table>
+    <thead><tr>{% for c in columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>{% for c in columns %}<td>{{ row[c] if row[c] is not none else '' }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if total > page_size %}
+  <p class="muted" style="margin-bottom: 0;">
+    Showing {{ offset + 1 }}–{{ [offset + page_size, total] | min }} of {{ total }}.
+    {% if offset > 0 %}<a href="/admin/data/{{ table }}?offset={{ offset - page_size }}">prev</a>{% endif %}
+    {% if offset + page_size < total %}<a href="/admin/data/{{ table }}?offset={{ offset + page_size }}">next</a>{% endif %}
+  </p>
+  {% endif %}
+</div>
+{% endblock %}

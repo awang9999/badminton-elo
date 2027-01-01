@@ -146,6 +146,74 @@ def test_meet_edit(client):
     assert "Carlmont HS" in r.text  # still there
 
 
+def test_admin_data_browser(client):
+    # The fixture DB has sample data ingested at startup.
+    r = client.get("/admin/data")
+    assert r.status_code == 200
+    assert "matches" in r.text and "rating_history" in r.text
+    r = client.get("/admin/data/players")
+    assert r.status_code == 200
+    assert "name" in r.text  # column header
+    r = client.get("/admin/export", params={"table": "players", "format": "csv"})
+    assert r.status_code == 200
+    assert "text/csv" in r.headers["content-type"]
+    assert r.text.splitlines()[0] == "id,name,school,name_key,school_key,grad_year"
+    r = client.get("/admin/export", params={"table": "players", "format": "json"})
+    assert r.headers["content-type"].startswith("application/json")
+    assert '"name"' in r.text
+    r = client.get("/admin/export", params={"format": "sql"})
+    assert "CREATE TABLE" in r.text
+    r = client.get("/admin/data/nosuchtable")
+    assert "Unknown table" in r.text
+    r = client.get("/admin/export", params={"table": "nosuch", "format": "csv"})
+    assert r.status_code == 404
+
+
+def test_match_edit_and_delete(client):
+    # Create a match.
+    client.post("/ingest/match", data={
+        "date": "2026-09-10", "category": "girls_singles",
+        "team1_player1": "Edit One", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Edit Two", "team2_player2": "", "team2_school": "South",
+        "game1": "21-10", "game2": "21-12", "game3": "", "winning_team": "1",
+    })
+    conn = db_module.get_connection()
+    mid = conn.execute("SELECT id FROM matches WHERE date='2026-09-10'").fetchone()["id"]
+    p2 = conn.execute("SELECT id FROM players WHERE name='Edit Two'").fetchone()["id"]
+    conn.close()
+    # Edit page is prefilled.
+    r = client.get(f"/matches/{mid}/edit")
+    assert r.status_code == 200
+    assert "2026-09-10" in r.text and "Edit One" in r.text
+    # Fix the winner + seed context; ratings recompute from the corrected row.
+    r = client.post(f"/matches/{mid}/edit", data={
+        "date": "2026-09-10", "category": "girls_singles",
+        "game1": "21-10", "game2": "21-12", "game3": "",
+        "winning_team": "2", "context": "1",
+    }, follow_redirects=False)
+    assert r.status_code == 303 and "?saved=1" in r.headers["location"]
+    conn = db_module.get_connection()
+    m = conn.execute("SELECT * FROM matches WHERE id=?", (mid,)).fetchone()
+    assert m["winning_team"] == 2 and m["seed"] == 1 and m["tier"] is None
+    ratings = get_ratings_by_player(conn)
+    assert ratings[p2]["girls_singles"] > 1500  # Edit Two won after the flip
+    conn.close()
+    # Invalid edit -> error re-render, row unchanged.
+    r = client.post(f"/matches/{mid}/edit", data={
+        "date": "nope", "category": "girls_singles",
+        "game1": "21-10", "game2": "21-12", "game3": "",
+        "winning_team": "2", "context": "",
+    })
+    assert "invalid date" in r.text
+    # Delete removes it.
+    r = client.post(f"/matches/{mid}/delete", follow_redirects=False)
+    assert r.status_code == 303
+    conn = db_module.get_connection()
+    assert conn.execute("SELECT COUNT(*) FROM matches WHERE id=?",
+                        (mid,)).fetchone()[0] == 0
+    conn.close()
+
+
 def test_movers_active_filter(client):
     client.post("/ingest/match", data={
         "date": "2026-09-05", "category": "girls_singles",

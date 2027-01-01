@@ -22,6 +22,28 @@ def tiers_on_date(conn, date):
         if r["tier"]}
 
 
+def get(conn, match_id):
+    return conn.execute("SELECT * FROM matches WHERE id = ?",
+                        (match_id,)).fetchone()
+
+
+def update(conn, match_id, date, category, g1, g2, g3, winning_team, seed, tier):
+    conn.execute(
+        """UPDATE matches SET date = ?, category = ?, g1 = ?, g2 = ?, g3 = ?,
+           winning_team = ?, seed = ?, tier = ? WHERE id = ?""",
+        (date, category, g1, g2, g3, winning_team, seed, tier, match_id),
+    )
+    conn.commit()
+
+
+def delete(conn, match_id):
+    # rating_history.match_id references matches — clear the match's history
+    # rows first (recompute_all rebuilds the rest).
+    conn.execute("DELETE FROM rating_history WHERE match_id = ?", (match_id,))
+    conn.execute("DELETE FROM matches WHERE id = ?", (match_id,))
+    conn.commit()
+
+
 def count(conn):
     return conn.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
 

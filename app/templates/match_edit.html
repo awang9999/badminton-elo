@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Edit match — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Edit match</h1>
+
+{% if saved %}
+<div class="card" style="border-color: var(--accent);">
+  <strong class="win">Match updated.</strong>
+</div>
+{% endif %}
+
+<div class="card" style="max-width: 680px;">
+  {% if errors %}
+  <ul class="error-list">
+    {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <p class="muted" style="margin-top: 0;">
+    {{ team1 }} vs {{ team2 }}<br>
+    <span style="font-size: 0.85rem;">Players and schools are managed with the
+    player tools (edit / merge); this form fixes the match result itself.</span>
+  </p>
+  <form method="post" action="/matches/{{ match_id }}/edit">
+    <div class="grid">
+      <label>Date<br>
+        <input type="date" name="date" value="{{ form.date }}" required
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Category<br>
+        <select name="category"
+                style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+          {% for c in categories %}
+          <option value="{{ c }}" {{ 'selected' if form.category == c }}>{{ labels[c] }} — {{ c.replace('_', ' ') }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Game 1<br>
+        <input type="text" name="game1" value="{{ form.game1 }}" placeholder="21-18"
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Game 2<br>
+        <input type="text" name="game2" value="{{ form.game2 }}" placeholder="21-19"
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Game 3<br>
+        <input type="text" name="game3" value="{{ form.game3 }}" placeholder="21-15"
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Winner<br>
+        <select name="winning_team"
+                style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+          <option value="1" {{ 'selected' if form.winning_team == '1' }}>Team 1</option>
+          <option value="2" {{ 'selected' if form.winning_team == '2' }}>Team 2</option>
+        </select>
+      </label>
+      <label>Context<br>
+        <select name="context"
+                style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+          {% for value, label in context_choices %}
+          <option value="{{ value }}" {{ 'selected' if form.context == value }}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <p class="muted" style="font-size: 0.85rem;">Scores are stored winner-first:
+      the match winner's score leads each game. Leave all games empty for a
+      result-only match.</p>
+    <div style="margin-top: 0.75rem; display: flex; gap: 0.75rem; align-items: center;">
+      <button class="primary" type="submit">Save match</button>
+      <a href="/" class="muted">cancel</a>
+    </div>
+  </form>
+  <form method="post" action="/matches/{{ match_id }}/delete"
+        onsubmit="return confirm('Delete this match? Ratings will be recomputed.');"
+        style="margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 0.9rem;">
+    <button type="submit"
+            style="background:none; border:1px solid #b3452f; color:#b3452f; padding:0.4rem 0.9rem; border-radius:6px; cursor:pointer;">
+      Delete match
+    </button>
+    <span class="muted" style="font-size: 0.85rem;">removes it from all ratings
+      and history</span>
+  </form>
+</div>
+{% endblock %}

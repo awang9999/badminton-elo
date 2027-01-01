@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Raw data — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Raw data</h1>
+
+<div class="card" style="max-width: 760px;">
+  <p class="muted" style="margin-top: 0;">Hidden maintenance route — not
+    linked from the site. Browse tables or export them; the .sql dump is a
+    full database snapshot.</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Table</th><th>Rows</th><th>Browse</th><th>Export</th></tr></thead>
+    <tbody>
+    {% for t, n in tables.items() %}
+      <tr>
+        <td>{{ t }}</td>
+        <td class="muted">{{ n }}</td>
+        <td><a href="/admin/data/{{ t }}">view</a></td>
+        <td>
+          <a href="/admin/export?table={{ t }}&format=csv">csv</a> ·
+          <a href="/admin/export?table={{ t }}&format=json">json</a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <p style="margin-bottom: 0;">
+    <a href="/admin/export?format=sql">Full .sql dump</a>
+  </p>
+</div>
+{% endblock %}

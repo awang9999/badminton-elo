@@ -92,6 +92,11 @@ def _validate_score(raw: str) -> str | None:
     return None
 
 
+def validate_match_row(row: dict[str, str]) -> list[str]:
+    """Public match-row validation (same rules as CSV / manual ingest)."""
+    return [e.replace("row 1:", "match:") for e in _validate_row(row, 1)]
+
+
 def _validate_row(row: dict[str, str], line_no: int) -> list[str]:
     errors: list[str] = []
     prefix = f"row {line_no}:"

@@ -14,7 +14,8 @@ from app.auth import AuthMiddleware
 from app.db import get_connection, init_db
 from app.ingest import ingest_csv
 from app.ratings import recompute_all
-from app.routers import auth, ingest, leaderboard, meets, players, views
+from app.routers import (admin, auth, ingest, leaderboard, matches, meets,
+                         players, views)
 
 
 def create_app() -> FastAPI:
@@ -22,9 +23,11 @@ def create_app() -> FastAPI:
     app.add_middleware(AuthMiddleware)
     app.include_router(leaderboard.router)
     app.include_router(players.router)
+    app.include_router(matches.router)
     app.include_router(meets.router)
     app.include_router(ingest.router)
     app.include_router(views.router)
+    app.include_router(admin.router)
     app.include_router(auth.router)
 
     @app.on_event("startup")

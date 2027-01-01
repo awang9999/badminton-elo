@@ -244,8 +244,10 @@ hosted verification; Phase 3 ~half session.
 - **Phase 0 — DONE (2027-01-01)**: B1 merge/placings fix + regression tests;
   `scripts/smoke.sh` read-only smoke checklist. (Characterization coverage for
   recompute/ingest semantics already existed in test_ratings/test_ingest/test_meets.)
-- **Phase 1 — Direction A**: app-factory skeleton + routers + repositories/services;
-  N+1 fixes. Verify: tests + smoke; deploy.
+- **Phase 1 — DONE (2027-01-01, commits 5144bba / 663cc2f / cea45bd)**: constants +
+  render + repositories + services layer; hot routes rewired (N+1 fixes: player page,
+  movers, compare, batch meet lookup); app factory + six domain routers; main.py
+  1170 → 44 lines. 104 tests + smoke 15/15; deployed and verified.
 - **Phase 1.5 — Features**: match editing (fix scores/winner/context, recompute after)
   and the hidden raw-data browser/export route.
 - **Phase 2 — Direction B**: migration system; meet_id FK + backfill + edit guard;
