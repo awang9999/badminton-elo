@@ -69,6 +69,46 @@ def test_merge_moves_matches_and_recomputes(tmp_path, conn):
     assert orphan == 0
 
 
+def test_merge_repoints_placings(tmp_path, conn):
+    # B1 regression: merging a player who HAS placings used to crash with an
+    # FK IntegrityError on DELETE FROM players (placings reference players).
+    from app.ingest import ingest_placing_row
+    write_and_ingest(tmp_path, conn, [
+        ["2026-01-01", "girls_singles", "Alpha One", "", "C",
+         "Beta Two", "", "S", "21-13", "21-14", "", "1"],
+    ])
+    rep = ingest_placing_row(conn, "2026-01-05", "girls_singles", "C",
+                             "Alpha One", "", "1")
+    assert rep.ok
+    alpha = find_player_by_name(conn, "Alpha One")
+    beta = find_player_by_name(conn, "Beta Two")
+    # Merge the player WHO HAS the award (Alpha) into Beta.
+    result = merge_players(conn, alpha["id"], beta["id"])
+    row = conn.execute("SELECT player1_id, player2_id FROM placings").fetchone()
+    assert row["player1_id"] == beta["id"]
+    assert result["placings_moved"] == 1
+    assert find_player_by_name(conn, "Alpha One") is None
+
+
+def test_merge_drops_degenerate_placing(tmp_path, conn):
+    # Source and target were teammates on the same award: after the merge the
+    # award row degenerates to one duplicated name and is dropped.
+    from app.ingest import ingest_placing_row
+    write_and_ingest(tmp_path, conn, [
+        ["2026-01-01", "girls_doubles", "Alpha One", "Gamma Three", "C",
+         "Beta Two", "Delta Four", "S", "21-13", "21-14", "", "1"],
+    ])
+    rep = ingest_placing_row(conn, "2026-01-05", "girls_doubles", "C",
+                             "Alpha One", "Gamma Three", "1")
+    assert rep.ok
+    alpha = find_player_by_name(conn, "Alpha One")
+    gamma = find_player_by_name(conn, "Gamma Three")
+    result = merge_players(conn, alpha["id"], gamma["id"])
+    assert conn.execute("SELECT COUNT(*) FROM placings").fetchone()[0] == 0
+    assert result["degenerate_placings"] == 1
+    assert find_player_by_name(conn, "Alpha One") is None
+
+
 def test_merge_degenerate_detection(tmp_path, conn):
     # Same person listed on opposing teams in one match -> degenerate after merge.
     write_and_ingest(tmp_path, conn, [

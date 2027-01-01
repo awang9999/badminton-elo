@@ -224,3 +224,32 @@ hosted verification; Phase 3 ~half session.
 5. **Postgres ambition**: repositories would make a future move feasible; not
    recommended at current scale — confirm staying on SQLite?
 6. If not all three directions: which preference/ordering?
+
+## 5. Owner decisions (2027-01-01)
+
+1. **meets ↔ matches**: option (a) — `matches.meet_id` FK + backfill, with inference
+   fallback for legacy NULL rows (Phase 2).
+2. **Manual-entry duplicates**: add upsert/dedup — manual match/meet/placing entries
+   with the same key update instead of duplicating (Phase 2).
+3. **JSON API**: build in Phase 3 (not just a sketch).
+4. **Match editing**: Phase 1.5 (after structure, before data migration).
+5. **Database**: stay on SQLite (WAL + single-writer discipline; the repository layer
+   keeps a future Postgres move feasible if ever needed).
+6. **New owner request**: a hidden raw-data route — browse tables + export (per-table
+   CSV/JSON plus a full `.sql` dump via `iterdump`). Auth-protected by the site login,
+   not linked from navigation. Phase 1.5.
+
+## 6. Revised plan
+
+- **Phase 0 — DONE (2027-01-01)**: B1 merge/placings fix + regression tests;
+  `scripts/smoke.sh` read-only smoke checklist. (Characterization coverage for
+  recompute/ingest semantics already existed in test_ratings/test_ingest/test_meets.)
+- **Phase 1 — Direction A**: app-factory skeleton + routers + repositories/services;
+  N+1 fixes. Verify: tests + smoke; deploy.
+- **Phase 1.5 — Features**: match editing (fix scores/winner/context, recompute after)
+  and the hidden raw-data browser/export route.
+- **Phase 2 — Direction B**: migration system; meet_id FK + backfill + edit guard;
+  manual-entry upsert/dedup; placings index; normalization consolidation; WAL pragmas.
+  Hosted migration with backup + zero-rating-delta verification.
+- **Phase 3 — Direction C**: logging; health enrichment; deploy backup hook;
+  JSON API (`/api/`); docs.
