@@ -115,6 +115,29 @@ def test_login_rate_limit(client, monkeypatch):
     assert r.status_code == 303
 
 
+def test_movers_active_filter(client):
+    client.post("/ingest/match", data={
+        "date": "2026-09-05", "category": "girls_singles",
+        "team1_player1": "Mover Grad", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Mover Current", "team2_player2": "", "team2_school": "South",
+        "game1": "21-10", "game2": "21-12", "game3": "", "winning_team": "1",
+    })
+    conn = db_module.get_connection()
+    g = conn.execute("SELECT id FROM players WHERE name='Mover Grad'").fetchone()["id"]
+    c = conn.execute("SELECT id FROM players WHERE name='Mover Current'").fetchone()["id"]
+    conn.execute("UPDATE players SET grad_year = 2000 WHERE id = ?", (g,))
+    conn.execute("UPDATE players SET grad_year = 2099 WHERE id = ?", (c,))
+    conn.commit()
+    conn.close()
+    # Default (active-only): the graduate's gain is hidden.
+    r = client.get("/movers?category=girls_singles")
+    assert "Mover Grad" not in r.text
+    assert "Mover Current" in r.text
+    # Include inactive players: both appear.
+    r = client.get("/movers?category=girls_singles&show_all=1")
+    assert "Mover Grad" in r.text and "Mover Current" in r.text
+
+
 def test_player_edit_and_active_filter(client):
     # Two new rated players via the single-match endpoint.
     client.post("/ingest/match", data={

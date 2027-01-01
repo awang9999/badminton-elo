@@ -14,14 +14,15 @@
       <input type="date" name="date_to" value="{{ date_to }}"
              style="padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
     </label>
+    <label class="muted"><input type="checkbox" name="show_all" value="1" {{ 'checked' if show_all }} onchange="this.form.submit()"> Include inactive players</label>
     <button class="primary" type="submit">Apply</button>
     {% if season_lo %}
-      <a class="muted" href="/movers?category={{ category }}">Full season</a>
+      <a class="muted" href="/movers?category={{ category }}{% if show_all %}&show_all=1{% endif %}">Full season</a>
     {% endif %}
   </form>
   <div class="tabs" style="margin-top: 0.75rem;">
     {% for c in categories %}
-      <a href="/movers?category={{ c }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}"
+      <a href="/movers?category={{ c }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if show_all %}&show_all=1{% endif %}"
          title="{{ c.replace('_', ' ') }}"
          class="{{ 'active' if category == c }}">{{ labels[c] }}</a>
     {% endfor %}

@@ -533,7 +533,7 @@ def schools_page(request: Request, league: str = ""):
 
 @app.get("/movers", response_class=HTMLResponse)
 def movers(request: Request, date_from: str = "", date_to: str = "",
-           category: str = ""):
+           category: str = "", show_all: str = ""):
     """Biggest rating gainers/decliners within a date range, per event."""
     conn = get_connection()
     try:
@@ -549,8 +549,11 @@ def movers(request: Request, date_from: str = "", date_to: str = "",
         gainers: list[dict] = []
         decliners: list[dict] = []
         if lo:
+            cutoff = None if show_all == "1" else active_cutoff_year()
             rows = []
-            for p in conn.execute("SELECT id, name, school FROM players"):
+            for p in conn.execute("SELECT id, name, school, grad_year FROM players"):
+                if cutoff is not None and p["grad_year"] is not None and p["grad_year"] < cutoff:
+                    continue
                 hist = conn.execute(
                     """SELECT date, rating FROM rating_history
                        WHERE player_id = ? AND category = ? ORDER BY date, match_id""",
@@ -579,7 +582,7 @@ def movers(request: Request, date_from: str = "", date_to: str = "",
     return _render(request, "movers.html", gainers=gainers, decliners=decliners,
                    category=category, categories=CATEGORIES, labels=EVENT_LABELS,
                    date_from=d_from, date_to=d_to, season_lo=lo, season_hi=hi,
-                   start_rating=START_RATING)
+                   start_rating=START_RATING, show_all=show_all == "1")
 
 
 @app.get("/options")
