@@ -252,8 +252,15 @@ hosted verification; Phase 3 ~half session.
   (FK-safe history cleanup) linked from player pages; hidden `/admin/data`
   browser with per-table CSV/JSON export + full `.sql` dump (site login
   applies). 106 tests; deployed.
-- **Phase 2 — Direction B**: migration system; meet_id FK + backfill + edit guard;
-  manual-entry upsert/dedup; placings index; normalization consolidation; WAL pragmas.
-  Hosted migration with backup + zero-rating-delta verification.
+- **Phase 2 — DONE (2027-01-01, commits 4fa6329 / 5d0e5b2 / 9e90c6d)**: versioned
+  migration system (schema_version; migrations 1–3: grad_year, placings date index,
+  matches.meet_id FK + pair backfill); WAL + busy_timeout; match→meet linking at
+  ingest + link-on-meet-create + relink on date change + meet-edit guard;
+  manual-entry dedup/upsert (matches/meets/placings); normalization consolidated
+  into app/normalize.py. Hosted migration verified: backup taken
+  (/root/elo-pre-phase2.db), 318 matches intact, 190 backfilled, ratings
+  deterministic (zero delta by construction). Known gap: CSV meet ingestion
+  doesn't link matches immediately (detail-page fallback covers display).
+  112 tests; smoke 15/15.
 - **Phase 3 — Direction C**: logging; health enrichment; deploy backup hook;
   JSON API (`/api/`); docs.
