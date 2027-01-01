@@ -211,7 +211,7 @@ def test_player_edit_and_active_filter(client):
 
 def test_active_cutoff_years():
     import datetime
-    from app.main import active_cutoff_year
+    from app.constants import active_cutoff_year
     assert active_cutoff_year(datetime.date(2026, 12, 15)) == 2027
     assert active_cutoff_year(datetime.date(2027, 3, 1)) == 2027
     assert active_cutoff_year(datetime.date(2027, 7, 1)) == 2028

@@ -10,14 +10,6 @@ from app.ratings import recompute_all
 from app.repositories import meets as meets_repo
 
 
-def _parse(payload: dict) -> tuple[str, list]:
-    date = str(payload.get("date") or "").strip()
-    items = payload.get("rows") or []
-    if not isinstance(items, list):
-        items = []
-    return date, items
-
-
 def matches_batch(conn, date: str, items: list) -> dict:
     failures: list[str] = []
     saved = players_created = linked = 0
