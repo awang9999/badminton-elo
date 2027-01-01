@@ -262,5 +262,13 @@ hosted verification; Phase 3 ~half session.
   deterministic (zero delta by construction). Known gap: CSV meet ingestion
   doesn't link matches immediately (detail-page fallback covers display).
   112 tests; smoke 15/15.
-- **Phase 3 — Direction C**: logging; health enrichment; deploy backup hook;
-  JSON API (`/api/`); docs.
+- **Phase 3 — DONE (2027-01-01, commit babad51)**: stdlib logging (recompute
+  durations, batch ingest summaries, login failures/lockouts, merges — visible
+  via `journalctl -u elo`); enriched `/healthz` (DB counts, last match date,
+  schema version, git commit); `scripts/redeploy.sh` safe-deploy hook
+  (backup → pull → restart → health check, dogfooded on the host);
+  read-only JSON API `/api/` (leaderboard, player, matches, meets, movers —
+  site login applies); README / DESIGN / HOSTING updated. 113 tests;
+  smoke 15/15; deployed and verified.
+
+**Refactor complete — all four phases done.**
