@@ -434,5 +434,18 @@
   renumber(matchBody);
   renumber(placingBody);
   renumber(meetBody);
+
+  // Prefill from a meet link: /ingest?date=…&school_a=…&school_b=…
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('date')) {
+      document.getElementById('matchBatchDate').value = params.get('date');
+    }
+    var first = matchBody.querySelector('tr');
+    if (first) {
+      if (params.get('school_a')) first.querySelector('[name=team1_school]').value = params.get('school_a');
+      if (params.get('school_b')) first.querySelector('[name=team2_school]').value = params.get('school_b');
+    }
+  })();
 </script>
 {% endblock %}

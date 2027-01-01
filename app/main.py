@@ -711,7 +711,7 @@ def meet_create(
 
 
 @app.get("/meets/{meet_id:int}", response_class=HTMLResponse)
-def meet_detail(request: Request, meet_id: int):
+def meet_detail(request: Request, meet_id: int, saved: str = ""):
     """One league meet: header plus the full match-up card for that date/pair."""
     conn = get_connection()
     try:
@@ -758,7 +758,54 @@ def meet_detail(request: Request, meet_id: int):
     return _render(request, "meets_detail.html", meet=meet, sections=sections,
                    lineups_recorded=len(matches),
                    lineups_expected=LEAGUE_LINEUPS_PER_EVENT * len(CATEGORIES),
-                   lineups_per_event=LEAGUE_LINEUPS_PER_EVENT)
+                   lineups_per_event=LEAGUE_LINEUPS_PER_EVENT, saved=saved)
+
+
+@app.get("/meets/{meet_id:int}/edit", response_class=HTMLResponse)
+def meet_edit_page(request: Request, meet_id: int):
+    conn = get_connection()
+    try:
+        meet = conn.execute("SELECT * FROM meets WHERE id = ?",
+                            (meet_id,)).fetchone()
+        if not meet:
+            return _render(request, "error.html", message="Meet not found", code=404)
+        schools = sorted({r["school"] for r in
+                          conn.execute("SELECT DISTINCT school FROM players")})
+    finally:
+        conn.close()
+    return _render(request, "meet_edit.html", meet=meet, errors=[], schools=schools)
+
+
+@app.post("/meets/{meet_id:int}/edit", response_class=HTMLResponse)
+async def meet_edit_save(request: Request, meet_id: int):
+    form = await request.form()
+    row = {k: (form.get(k) or "").strip() for k in
+           ("date", "venue", "school_a", "school_b", "score_a", "score_b",
+            "winner", "note")}
+    errors, cleaned = validate_meet_row(row, "meet:")
+    conn = get_connection()
+    try:
+        exists = conn.execute("SELECT id FROM meets WHERE id = ?",
+                              (meet_id,)).fetchone()
+        if not exists:
+            return _render(request, "error.html", message="Meet not found", code=404)
+        if not errors:
+            conn.execute(
+                """UPDATE meets SET date = ?, venue = ?, school_a = ?, school_b = ?,
+                   score_a = ?, score_b = ?, winner = ?, note = ? WHERE id = ?""",
+                (cleaned["date"], cleaned["venue"], cleaned["school_a"],
+                 cleaned["school_b"], cleaned["score_a"], cleaned["score_b"],
+                 cleaned["winner"], cleaned["note"], meet_id))
+            conn.commit()
+        else:
+            schools = sorted({r["school"] for r in
+                              conn.execute("SELECT DISTINCT school FROM players")})
+            return _render(request, "meet_edit.html",
+                           meet={**row, "id": meet_id}, errors=errors,
+                           schools=schools)
+    finally:
+        conn.close()
+    return RedirectResponse(f"/meets/{meet_id}?saved=1", status_code=303)
 
 
 @app.post("/ingest/match", response_class=HTMLResponse)

@@ -115,6 +115,37 @@ def test_login_rate_limit(client, monkeypatch):
     assert r.status_code == 303
 
 
+def test_meet_edit(client):
+    client.post("/meets", data={
+        "date": "2026-08-10", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "", "note": "",
+    }, follow_redirects=True)
+    conn = db_module.get_connection()
+    mid = conn.execute("SELECT id FROM meets WHERE date='2026-08-10'").fetchone()["id"]
+    conn.close()
+    r = client.get(f"/meets/{mid}/edit")
+    assert "Edit meet" in r.text
+    r = client.post(f"/meets/{mid}/edit", data={
+        "date": "2026-08-10", "venue": "Carlmont HS", "school_a": "North",
+        "school_b": "South", "score_a": "7", "score_b": "5", "winner": "North",
+        "note": "updated",
+    }, follow_redirects=False)
+    assert r.status_code == 303 and "?saved=1" in r.headers["location"]
+    r = client.get(f"/meets/{mid}?saved=1")
+    assert "Meet updated." in r.text
+    assert "Carlmont HS" in r.text
+    assert "7–5" in r.text
+    assert "/meets/" + str(mid) + "/edit" in r.text  # edit link on detail page
+    # Invalid winner -> error re-render, meet unchanged.
+    r = client.post(f"/meets/{mid}/edit", data={
+        "date": "2026-08-10", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "East", "note": "",
+    })
+    assert "is not one of the two schools" in r.text
+    r = client.get(f"/meets/{mid}")
+    assert "Carlmont HS" in r.text  # still there
+
+
 def test_movers_active_filter(client):
     client.post("/ingest/match", data={
         "date": "2026-09-05", "category": "girls_singles",

@@ -145,6 +145,7 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 | `POST /ingest/match`, `POST /ingest/placing` | Single-row endpoints (same validation path; kept for scripts/tests) |
 | `GET /meets` | League meet results + recorded-lineup counts (meet entry lives on the Ingest page) |
 | `GET /meets/{id}` | Meet detail: header + full match-up card with per-event lineup coverage |
+| `GET/POST /meets/{id}/edit` | Edit a meet: date, venue, schools, scores, winner, note |
 | `GET /movers` | Biggest rating gainers/decliners over a date range, per event |
 | Phase 2: `GET /schools` | School aggregates: avg composite Elo, school rank, player counts |
 

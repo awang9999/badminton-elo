@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Edit meet — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Edit meet</h1>
+
+<div class="card" style="max-width: 640px;">
+  {% if errors %}
+  <ul class="error-list">
+    {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/meets/{{ meet.id }}/edit">
+    <div class="grid">
+      <label>Date<br>
+        <input type="date" name="date" value="{{ meet.date }}" required
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Venue<br>
+        <input type="text" name="venue" value="{{ meet.venue or '' }}"
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>School A<br>
+        <input type="text" name="school_a" value="{{ meet.school_a }}" list="schoolNames" required
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>School B<br>
+        <input type="text" name="school_b" value="{{ meet.school_b }}" list="schoolNames" required
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Score A<br>
+        <input type="number" name="score_a" min="0"
+               value="{{ meet.score_a if meet.score_a is not none else '' }}"
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Score B<br>
+        <input type="number" name="score_b" min="0"
+               value="{{ meet.score_b if meet.score_b is not none else '' }}"
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Winner<br>
+        <input type="text" name="winner" value="{{ meet.winner or '' }}" list="meetWinnerOptions"
+               placeholder="school name"
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Note<br>
+        <input type="text" name="note" value="{{ meet.note or '' }}"
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+    </div>
+    <div style="margin-top: 0.75rem; display: flex; gap: 0.75rem; align-items: center;">
+      <button class="primary" type="submit">Save meet</button>
+      <a href="/meets/{{ meet.id }}" class="muted">cancel</a>
+    </div>
+  </form>
+  <datalist id="schoolNames">
+    {% for s in schools %}<option value="{{ s }}"></option>{% endfor %}
+  </datalist>
+  <datalist id="meetWinnerOptions">
+    <option value="{{ meet.school_a }}"></option>
+    <option value="{{ meet.school_b }}"></option>
+  </datalist>
+</div>
+{% endblock %}
