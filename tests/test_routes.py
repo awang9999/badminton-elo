@@ -299,6 +299,20 @@ def test_grad_year_migration():
     assert "grad_year" in cols
 
 
+def test_migration_versioning_and_wal(tmp_path):
+    from app.db import CURRENT_VERSION, get_connection, init_db
+    conn = get_connection(tmp_path / "mig.db")
+    init_db(conn)
+    version = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+    assert version == CURRENT_VERSION
+    init_db(conn)  # idempotent
+    version2 = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+    assert version2 == CURRENT_VERSION
+    mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+    assert mode == "wal"
+    conn.close()
+
+
 def test_ingest_page_batch_grids(client):
     r = client.get("/ingest")
     assert r.status_code == 200

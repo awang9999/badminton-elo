@@ -88,13 +88,61 @@ def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # WAL lets readers run alongside the ingest recompute writer; busy_timeout
+    # smooths brief lock contention instead of failing immediately.
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
-    # Migrations for databases created before a column was added.
+    _migrate(conn)
+    conn.commit()
+
+
+CURRENT_VERSION = 2
+
+
+def _migration_1(conn) -> None:
+    """grad_year column on players (legacy DBs created before it existed)."""
     cols = {r[1] for r in conn.execute("PRAGMA table_info(players)")}
     if "grad_year" not in cols:
         conn.execute("ALTER TABLE players ADD COLUMN grad_year INTEGER")
+
+
+def _migration_2(conn) -> None:
+    """Index placings by date (tournament-day queries)."""
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_placings_date ON placings(date)")
+
+
+MIGRATIONS = {1: _migration_1, 2: _migration_2}
+
+
+def _migrate(conn) -> None:
+    """Apply pending migrations in order, tracking applied versions.
+
+    Databases created before versioning existed are stamped at the version
+    their actual schema supports (grad_year presence is the marker), so no
+    migration runs twice and none is skipped.
+    """
+    conn.execute("""CREATE TABLE IF NOT EXISTS schema_version (
+        version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)""")
     conn.commit()
+    row = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()
+    current = row[0] or 0
+    if current == 0:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(players)")}
+        if "grad_year" in cols:
+            current = 1
+            conn.execute(
+                "INSERT INTO schema_version (version, applied_at) "
+                "VALUES (1, datetime('now'))")
+            conn.commit()
+    for version in range(current + 1, CURRENT_VERSION + 1):
+        MIGRATIONS[version](conn)
+        conn.execute(
+            "INSERT INTO schema_version (version, applied_at) "
+            "VALUES (?, datetime('now'))", (version,))
+        conn.commit()
