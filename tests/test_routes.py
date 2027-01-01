@@ -134,7 +134,7 @@ def test_player_edit_and_active_filter(client):
     r = client.get("/?category=girls_singles")
     assert "Grad Veteran" not in r.text
     assert "Current Star" in r.text
-    # "Show all players" brings the graduate back.
+    # "Include inactive players" brings the graduate back.
     r = client.get("/?category=girls_singles&show_all=1")
     assert "Grad Veteran" in r.text and "Current Star" in r.text
     # Edit page: change name + grad year.

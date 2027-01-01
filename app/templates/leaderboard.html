@@ -30,7 +30,7 @@
         <option value="{{ s }}" {{ 'selected' if s == school }}>{{ s }}</option>
       {% endfor %}
     </select>
-    <label class="muted"><input type="checkbox" name="show_all" value="1" {{ 'checked' if show_all }} onchange="this.form.submit()"> Show all players</label>
+    <label class="muted"><input type="checkbox" name="show_all" value="1" {{ 'checked' if show_all }} onchange="this.form.submit()"> Include inactive players</label>
   </form>
 </div>
 
