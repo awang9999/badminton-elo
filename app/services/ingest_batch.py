@@ -10,6 +10,11 @@ from app.ratings import recompute_all
 from app.repositories import meets as meets_repo
 
 
+import logging
+
+log = logging.getLogger(__name__)
+
+
 def matches_batch(conn, date: str, items: list) -> dict:
     failures: list[str] = []
     saved = players_created = linked = duplicates = 0
@@ -79,6 +84,8 @@ def matches_batch(conn, date: str, items: list) -> dict:
     if duplicates:
         notes.append(f"{duplicates} identical row(s) already existed — "
                      "nothing was duplicated.")
+    log.info("matches batch %s: saved=%d duplicates=%d failed=%d",
+             date, saved, duplicates, len(failures))
     return {"kind": "matches", "noun": "matches", "total": len(items),
             "saved": saved, "players_created": players_created,
             "failures": failures, "notes": notes}
@@ -110,6 +117,8 @@ def placings_batch(conn, date: str, items: list) -> dict:
     if duplicates:
         notes.append(f"{duplicates} identical placing(s) updated instead of "
                      "duplicated.")
+    log.info("placings batch %s: saved=%d duplicates=%d failed=%d",
+             date, saved, duplicates, len(failures))
     return {"kind": "placings", "noun": "placings", "total": len(items),
             "saved": saved, "players_created": players_created,
             "failures": failures, "notes": notes}
@@ -156,6 +165,8 @@ def meets_batch(conn, date: str, items: list) -> dict:
     if updated:
         notes.append(f"{updated} existing meet(s) updated instead of "
                      "duplicated.")
+    log.info("meets batch %s: saved=%d updated=%d failed=%d",
+             date, saved, updated, len(failures))
     return {"kind": "meets", "noun": "meets", "total": len(items),
             "saved": saved, "players_created": 0,
             "failures": failures, "notes": notes}

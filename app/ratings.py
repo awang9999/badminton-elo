@@ -1,8 +1,12 @@
 """Elo rating engine: recomputes all ratings from the matches table."""
 
+import logging
 import math
+import time
 
 from app.db import get_connection
+
+log = logging.getLogger(__name__)
 
 START_RATING = 1500.0
 K_FACTOR = 32.0
@@ -119,6 +123,7 @@ def match_points(match) -> tuple[tuple[int, int], tuple[int, int]]:
 
 def recompute_all(conn) -> dict:
     """Recompute ratings, history, and composite from all matches. Returns summary."""
+    t0 = time.monotonic()
     conn.execute("DELETE FROM ratings")
     conn.execute("DELETE FROM rating_history")
 
@@ -189,6 +194,9 @@ def recompute_all(conn) -> dict:
         [(pid, cat, rating) for (pid, cat), rating in current.items()],
     )
     conn.commit()
+    log.info("recompute: %d matches, %d rated pools, %d degenerate skipped "
+             "(%.2fs)", len(matches), len(current), skipped_degenerate,
+             time.monotonic() - t0)
     return {"matches": len(matches), "rated_pools": len(current),
             "skipped_degenerate": skipped_degenerate}
 

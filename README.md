@@ -119,6 +119,15 @@ never touch `data/elo.db`.
 .venv/bin/python -m app.ingest path/to/matches.csv
 ```
 
+### JSON API & health
+
+A read-only JSON API mirrors the main views (site login applies):
+`/api/leaderboard`, `/api/players/{id}`, `/api/matches`, `/api/meets`,
+`/api/movers`. `/healthz` reports DB reachability, data counts, schema
+version, and the deployed commit. Application events (ingests, recomputes,
+login failures, merges) are logged to the service journal
+(`journalctl -u elo`).
+
 ## CSV format
 
 Uploads are **auto-detected by header**: a `venue`/`school_a` header means a meets

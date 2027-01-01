@@ -22,6 +22,22 @@ def tiers_on_date(conn, date):
         if r["tier"]}
 
 
+def list_filtered(conn, date=None, category=None, limit=200):
+    sql = "SELECT * FROM matches"
+    where, params = [], []
+    if date:
+        where.append("date = ?")
+        params.append(date)
+    if category:
+        where.append("category = ?")
+        params.append(category)
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY date DESC, id DESC LIMIT ?"
+    params.append(limit)
+    return conn.execute(sql, params).fetchall()
+
+
 def get(conn, match_id):
     return conn.execute("SELECT * FROM matches WHERE id = ?",
                         (match_id,)).fetchone()

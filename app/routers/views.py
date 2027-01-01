@@ -1,7 +1,11 @@
 """View routes: movers, schools, how-it-works, options, health."""
 
+import functools
+import subprocess
+from pathlib import Path
+
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.constants import (CATEGORIES, EVENT_LABELS, LEAGUES, TIER_LABELS,
                            league_of)
@@ -125,6 +129,39 @@ def how_it_works(request: Request):
                                  for label, games in examples])
 
 
+@functools.lru_cache(maxsize=1)
+def _git_commit() -> str:
+    try:
+        repo = Path(__file__).resolve().parent.parent.parent
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                             cwd=repo, capture_output=True, text=True,
+                             timeout=2)
+        return out.stdout.strip() if out.returncode == 0 else "unknown"
+    except Exception:
+        return "unknown"
+
+
 @router.get("/healthz")
 def healthz():
-    return {"status": "ok"}
+    """Operational health: DB reachability, data counts, schema version, commit."""
+    data: dict = {"status": "ok", "commit": _git_commit()}
+    try:
+        conn = get_connection()
+        try:
+            data["matches"] = conn.execute(
+                "SELECT COUNT(*) FROM matches").fetchone()[0]
+            data["players"] = conn.execute(
+                "SELECT COUNT(*) FROM players").fetchone()[0]
+            data["meets"] = conn.execute(
+                "SELECT COUNT(*) FROM meets").fetchone()[0]
+            data["last_match_date"] = conn.execute(
+                "SELECT MAX(date) FROM matches").fetchone()[0]
+            data["schema_version"] = conn.execute(
+                "SELECT MAX(version) FROM schema_version").fetchone()[0]
+        finally:
+            conn.close()
+    except Exception as exc:
+        data["status"] = "error"
+        data["detail"] = str(exc)
+        return JSONResponse(data, status_code=503)
+    return data

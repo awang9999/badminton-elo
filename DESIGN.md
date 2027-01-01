@@ -23,6 +23,14 @@ CSV files ──> ingest (parse/validate/normalize) ──> SQLite
               FastAPI app ──> Jinja + HTMX + Chart.js dashboard
 ```
 
+### Layering
+
+`app/routers/` (HTTP adapters, one module per domain) → `app/services/`
+(cross-aggregate logic) → `app/repositories/` (SQL per aggregate); shared
+identity keys live in `app/normalize.py`; schema evolution goes through
+versioned migrations in `app/db.py`. A read-only JSON API (`/api/`) reuses
+the same services layer.
+
 ### Stack
 
 - Python 3, FastAPI, SQLite (stdlib `sqlite3` or SQLAlchemy — decide at impl time)

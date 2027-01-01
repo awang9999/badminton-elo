@@ -1,5 +1,6 @@
 """Player routes: search, profile, editing, merging."""
 
+import logging
 import sqlite3
 from urllib.parse import quote
 
@@ -18,6 +19,8 @@ from app.repositories import players as players_repo
 from app.render import render
 from app.services import display
 from app.services import player_page as player_page_svc
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -190,6 +193,9 @@ def merge_submit(request: Request, player_id: int, target: str = Form(...)):
                 status_code=303)
         result = merge_players(conn, player_id, tgt["id"])
         recompute_all(conn)
+        log.info("merge: '%s' (id %d) into player %d — %d match(es) moved",
+                 result["source_name"], player_id, tgt["id"],
+                 result["matches_moved"])
     finally:
         conn.close()
     return RedirectResponse(

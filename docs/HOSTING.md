@@ -73,6 +73,14 @@ sqlite3 /var/tmp/restore.db ".backup /opt/elo/data/elo.db" && systemctl restart 
   rating_history), export per-table CSV/JSON, or download a full `.sql` dump
   (`/admin/export?format=sql`). The site login still applies.
 
+### Redeploying
+
+`scripts/redeploy.sh` (run on the elo host) is the safe path: it backs up
+the database (`/root/elo-backups/pre-deploy-*.db`, last 10 kept), pulls,
+restarts `elo.service`, and health-checks `/healthz`:
+
+    bash /opt/elo/scripts/redeploy.sh
+
 ## Gateway setup (one-time, needs the AT&T gateway admin login)
 
 1. **CGNAT gate**: gateway UI (http://192.168.1.254) → WAN/External IP must equal the egress IP

@@ -24,7 +24,12 @@ def client(tmp_path, monkeypatch):
 
 
 def test_healthz(client):
-    assert client.get("/healthz").json() == {"status": "ok"}
+    data = client.get("/healthz").json()
+    assert data["status"] == "ok"
+    assert data["matches"] >= 0
+    assert "last_match_date" in data
+    assert "schema_version" in data
+    assert "commit" in data
 
 
 def test_leaderboard_renders(client):
@@ -284,6 +289,28 @@ def test_meet_edit_warns_linked(client):
     assert r.status_code == 303
     assert "warn=linked" in r.headers["location"]
     assert "linked=1" in r.headers["location"]
+
+
+def test_json_api(client):
+    r = client.get("/api/leaderboard")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["category"] == "composite"
+    assert data["rows"]  # sample data has rated players
+    pid = data["rows"][0]["id"]
+    r = client.get(f"/api/players/{pid}")
+    assert r.status_code == 200
+    body = r.json()
+    assert "name" in body["player"] and "ratings" in body
+    assert client.get("/api/players/999999").status_code == 404
+    r = client.get("/api/matches", params={"limit": 5})
+    assert len(r.json()["matches"]) <= 5
+    assert isinstance(r.json()["matches"], list)
+    r = client.get("/api/meets")
+    assert isinstance(r.json()["meets"], list)
+    r = client.get("/api/movers", params={"category": "girls_singles"})
+    body = r.json()
+    assert "gainers" in body and "decliners" in body
 
 
 def test_manual_entry_dedup(client):

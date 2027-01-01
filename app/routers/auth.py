@@ -1,5 +1,7 @@
 """Auth routes: login / logout (middleware lives in app.auth)."""
 
+import logging
+
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
@@ -7,6 +9,8 @@ from app.auth import (COOKIE, MAX_AGE, auth_enabled, check_credentials,
                       clear_failures, client_ip, current_user, is_locked,
                       make_session_cookie, note_failure, safe_next)
 from app.render import render
+
+log = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -30,6 +34,7 @@ async def login_submit(request: Request):
     next_url = safe_next(form.get("next"))
     ip = client_ip(request)
     if is_locked(ip):
+        log.warning("login locked out for %s", ip)
         return render(request, "login.html", next=next_url,
                       error="Too many failed attempts. Wait a few minutes "
                             "and try again.")
@@ -41,6 +46,7 @@ async def login_submit(request: Request):
                             secure=request.url.scheme == "https")
         return response
     note_failure(ip)
+    log.warning("login failed for %r from %s", username, ip)
     return render(request, "login.html", next=next_url,
                   error="Incorrect username or password.")
 
