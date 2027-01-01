@@ -143,7 +143,7 @@ def _leaderboard_rows(conn, category: str, school: str | None,
 
 @app.get("/", response_class=HTMLResponse)
 def leaderboard(request: Request, category: str = "composite", school: str = "",
-               league: str = "", active: str = ""):
+               league: str = "", show_all: str = ""):
     if category not in CATEGORIES + ["composite"]:
         category = "composite"
     if league not in LEAGUES:  # unknown league names are ignored
@@ -154,13 +154,13 @@ def leaderboard(request: Request, category: str = "composite", school: str = "",
         if league:
             schools = [s for s in schools if league_of(s) == league]
         rows = _leaderboard_rows(conn, category, school or None, league or None,
-                                 active_only=active == "1")
+                                 active_only=show_all != "1")
     finally:
         conn.close()
     return _render(request, "leaderboard.html", rows=rows, category=category,
                    schools=schools, school=school, categories=CATEGORIES,
                    labels=EVENT_LABELS, leagues=sorted(LEAGUES), league=league,
-                   active=active == "1")
+                   show_all=show_all == "1")
 
 
 @app.get("/players/search", response_class=HTMLResponse)

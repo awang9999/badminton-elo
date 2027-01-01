@@ -130,12 +130,13 @@ def test_player_edit_and_active_filter(client):
     conn.execute("UPDATE players SET grad_year = 2099 WHERE id = ?", (cur,))
     conn.commit()
     conn.close()
-    # Leaderboard shows both by default; the active filter drops the graduate.
+    # Default view is active-only: the graduate is hidden, the current student shown.
     r = client.get("/?category=girls_singles")
-    assert "Grad Veteran" in r.text and "Current Star" in r.text
-    r = client.get("/?category=girls_singles&active=1")
     assert "Grad Veteran" not in r.text
     assert "Current Star" in r.text
+    # "Show all players" brings the graduate back.
+    r = client.get("/?category=girls_singles&show_all=1")
+    assert "Grad Veteran" in r.text and "Current Star" in r.text
     # Edit page: change name + grad year.
     r = client.get(f"/players/{cur}/edit")
     assert "Edit player" in r.text and 'name="grad_year"' in r.text
