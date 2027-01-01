@@ -1,0 +1,1 @@
+"""Route modules by domain; app.main.create_app() includes each router."""
