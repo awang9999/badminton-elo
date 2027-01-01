@@ -115,6 +115,67 @@ def test_login_rate_limit(client, monkeypatch):
     assert r.status_code == 303
 
 
+def test_player_edit_and_active_filter(client):
+    # Two new rated players via the single-match endpoint.
+    client.post("/ingest/match", data={
+        "date": "2026-09-01", "category": "girls_singles",
+        "team1_player1": "Grad Veteran", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Current Star", "team2_player2": "", "team2_school": "South",
+        "game1": "21-10", "game2": "21-12", "game3": "", "winning_team": "1",
+    })
+    conn = db_module.get_connection()
+    vet = conn.execute("SELECT id FROM players WHERE name='Grad Veteran'").fetchone()["id"]
+    cur = conn.execute("SELECT id FROM players WHERE name='Current Star'").fetchone()["id"]
+    conn.execute("UPDATE players SET grad_year = 2000 WHERE id = ?", (vet,))
+    conn.execute("UPDATE players SET grad_year = 2099 WHERE id = ?", (cur,))
+    conn.commit()
+    conn.close()
+    # Leaderboard shows both by default; the active filter drops the graduate.
+    r = client.get("/?category=girls_singles")
+    assert "Grad Veteran" in r.text and "Current Star" in r.text
+    r = client.get("/?category=girls_singles&active=1")
+    assert "Grad Veteran" not in r.text
+    assert "Current Star" in r.text
+    # Edit page: change name + grad year.
+    r = client.get(f"/players/{cur}/edit")
+    assert "Edit player" in r.text and 'name="grad_year"' in r.text
+    r = client.post(f"/players/{cur}/edit", data={
+        "name": "Current Star Renamed", "school": "South", "grad_year": "2030",
+    }, follow_redirects=False)
+    assert r.status_code == 303 and "?saved=1" in r.headers["location"]
+    r = client.get(f"/players/{cur}?saved=1")
+    assert "Current Star Renamed" in r.text
+    assert "Class of 2030" in r.text
+    assert "Player updated." in r.text
+    # Invalid grad year -> error, player unchanged.
+    r = client.post(f"/players/{cur}/edit", data={
+        "name": "Current Star Renamed", "school": "South", "grad_year": "abc",
+    })
+    assert "is not a number" in r.text
+
+
+def test_active_cutoff_years():
+    import datetime
+    from app.main import active_cutoff_year
+    assert active_cutoff_year(datetime.date(2026, 12, 15)) == 2027
+    assert active_cutoff_year(datetime.date(2027, 3, 1)) == 2027
+    assert active_cutoff_year(datetime.date(2027, 7, 1)) == 2028
+
+
+def test_grad_year_migration():
+    import sqlite3
+    from app.db import init_db
+    conn = sqlite3.connect(":memory:")
+    conn.execute("""CREATE TABLE players (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL, school TEXT NOT NULL,
+        name_key TEXT NOT NULL, school_key TEXT NOT NULL,
+        UNIQUE (name_key, school_key))""")
+    conn.commit()
+    init_db(conn)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(players)")}
+    assert "grad_year" in cols
+
+
 def test_ingest_page_batch_grids(client):
     r = client.get("/ingest")
     assert r.status_code == 200

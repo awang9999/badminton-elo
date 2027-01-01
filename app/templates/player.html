@@ -2,8 +2,16 @@
 {% block title %}{{ player.name }} — Badminton Elo{% endblock %}
 {% block content %}
 <h1>{{ player.name }} <span class="pill">{{ player.school }}</span>
+  {% if player.grad_year %}<span class="pill">Class of {{ player.grad_year }}</span>{% endif %}
+  <a href="/players/{{ player.id }}/edit" style="font-size:0.9rem; font-weight:400;" class="muted">edit…</a>
   <a href="/players/{{ player.id }}/merge" style="font-size:0.9rem; font-weight:400;" class="muted">merge…</a>
 </h1>
+
+{% if saved %}
+<div class="card" style="border-color: var(--accent);">
+  <strong class="win">Player updated.</strong>
+</div>
+{% endif %}
 
 {% if merged %}
 <div class="card" style="border-color: var(--accent);">

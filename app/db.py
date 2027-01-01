@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS players (
   school TEXT NOT NULL,
   name_key TEXT NOT NULL,
   school_key TEXT NOT NULL,
+  grad_year INTEGER,
   UNIQUE (name_key, school_key)
 );
 
@@ -92,4 +93,8 @@ def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
 
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    # Migrations for databases created before a column was added.
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(players)")}
+    if "grad_year" not in cols:
+        conn.execute("ALTER TABLE players ADD COLUMN grad_year INTEGER")
     conn.commit()

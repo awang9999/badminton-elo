@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ player.name }} — Badminton Elo{% endblock %}
+{% block content %}
+<h1>Edit player</h1>
+
+<div class="card" style="max-width: 520px;">
+  {% if errors %}
+  <ul class="error-list">
+    {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/players/{{ player.id }}/edit">
+    <div class="grid">
+      <label>Name<br>
+        <input type="text" name="name" value="{{ player.name }}" required
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>School<br>
+        <input type="text" name="school" value="{{ player.school }}" list="schoolNames" required
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+      <label>Graduation year (empty = unknown)<br>
+        <input type="number" name="grad_year" value="{{ player.grad_year or '' }}"
+               min="1990" max="2100" placeholder="e.g. 2028"
+               style="width:100%; padding:0.4rem; border:1px solid var(--line); border-radius:6px;">
+      </label>
+    </div>
+    <div style="margin-top: 0.75rem; display: flex; gap: 0.75rem; align-items: center;">
+      <button class="primary" type="submit">Save</button>
+      <a href="/players/{{ player.id }}" class="muted">cancel</a>
+    </div>
+  </form>
+  <datalist id="schoolNames">
+    {% for s in schools %}<option value="{{ s }}"></option>{% endfor %}
+  </datalist>
+</div>
+{% endblock %}

@@ -5,11 +5,11 @@
 
 <div class="tabs" style="margin-bottom: 1rem;">
   {% for c in categories %}
-    <a href="/?category={{ c }}{% if school %}&school={{ school }}{% endif %}{% if league %}&league={{ league }}{% endif %}"
+    <a href="/?category={{ c }}{% if school %}&school={{ school }}{% endif %}{% if league %}&league={{ league }}{% endif %}{% if active %}&active=1{% endif %}"
        title="{{ c.replace('_', ' ') }}"
        class="{{ 'active' if category == c }}">{{ labels[c] }}</a>
   {% endfor %}
-  <a href="/?category=composite{% if school %}&school={{ school }}{% endif %}{% if league %}&league={{ league }}{% endif %}"
+  <a href="/?category=composite{% if school %}&school={{ school }}{% endif %}{% if league %}&league={{ league }}{% endif %}{% if active %}&active=1{% endif %}"
      class="{{ 'active' if category == 'composite' }}">Composite</a>
 </div>
 
@@ -30,6 +30,7 @@
         <option value="{{ s }}" {{ 'selected' if s == school }}>{{ s }}</option>
       {% endfor %}
     </select>
+    <label class="muted"><input type="checkbox" name="active" value="1" {{ 'checked' if active }} onchange="this.form.submit()"> Active only</label>
   </form>
 </div>
 

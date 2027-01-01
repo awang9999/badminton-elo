@@ -1,5 +1,7 @@
 """FastAPI application: routes and templates."""
 
+import datetime
+import sqlite3
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request, UploadFile
@@ -10,7 +12,8 @@ from app.auth import (COOKIE, MAX_AGE, AuthMiddleware, auth_enabled,
                       check_credentials, clear_failures, client_ip, current_user,
                       is_locked, make_session_cookie, note_failure, safe_next)
 from app.db import get_connection, init_db
-from app.ingest import ingest_csv, ingest_placing_row, ingest_row, validate_meet_row
+from app.ingest import (ingest_csv, ingest_placing_row, ingest_row,
+                        normalize_name, validate_meet_row)
 from app.ingest import DATE_RE, ingest_auto
 from app.players import (
     MergeError, find_players_by_name, merge_players, merge_preview,
@@ -85,13 +88,29 @@ def _render(request: Request, template: str, **ctx):
     return templates.TemplateResponse(request, template, ctx)
 
 
+def active_cutoff_year(today: datetime.date | None = None) -> int:
+    """Grad-year cutoff for the "active players" filter.
+
+    A player counts as active when their grad year is unknown (NULL) or at
+    least this cutoff. Jan-Jun the graduating class of the current calendar
+    year is still in school; from Jul onward it is the next class.
+    """
+    today = today or datetime.date.today()
+    return today.year if today.month <= 6 else today.year + 1
+
+
 def _leaderboard_rows(conn, category: str, school: str | None,
-                      league: str | None = None) -> list[dict]:
-    players = conn.execute("SELECT id, name, school FROM players").fetchall()
+                      league: str | None = None,
+                      active_only: bool = False) -> list[dict]:
+    players = conn.execute(
+        "SELECT id, name, school, grad_year FROM players").fetchall()
     ratings = get_ratings_by_player(conn)
     wl = get_wl_records(conn)
+    cutoff = active_cutoff_year() if active_only else None
     rows = []
     for p in players:
+        if cutoff is not None and p["grad_year"] is not None and p["grad_year"] < cutoff:
+            continue
         if school and p["school"].casefold() != school.casefold():
             continue
         if league and league_of(p["school"]) != league:
@@ -124,7 +143,7 @@ def _leaderboard_rows(conn, category: str, school: str | None,
 
 @app.get("/", response_class=HTMLResponse)
 def leaderboard(request: Request, category: str = "composite", school: str = "",
-               league: str = ""):
+               league: str = "", active: str = ""):
     if category not in CATEGORIES + ["composite"]:
         category = "composite"
     if league not in LEAGUES:  # unknown league names are ignored
@@ -134,12 +153,14 @@ def leaderboard(request: Request, category: str = "composite", school: str = "",
         schools = sorted({r["school"] for r in conn.execute("SELECT DISTINCT school FROM players")})
         if league:
             schools = [s for s in schools if league_of(s) == league]
-        rows = _leaderboard_rows(conn, category, school or None, league or None)
+        rows = _leaderboard_rows(conn, category, school or None, league or None,
+                                 active_only=active == "1")
     finally:
         conn.close()
     return _render(request, "leaderboard.html", rows=rows, category=category,
                    schools=schools, school=school, categories=CATEGORIES,
-                   labels=EVENT_LABELS, leagues=sorted(LEAGUES), league=league)
+                   labels=EVENT_LABELS, leagues=sorted(LEAGUES), league=league,
+                   active=active == "1")
 
 
 @app.get("/players/search", response_class=HTMLResponse)
@@ -217,7 +238,8 @@ def _match_display(conn, match, perspective_pid: int | None = None) -> dict:
 
 
 @app.get("/players/{player_id}", response_class=HTMLResponse)
-def player_page(request: Request, player_id: int, category: str = "", merged: str = ""):
+def player_page(request: Request, player_id: int, category: str = "",
+                merged: str = "", saved: str = ""):
     conn = get_connection()
     try:
         player = conn.execute("SELECT * FROM players WHERE id = ?", (player_id,)).fetchone()
@@ -260,7 +282,8 @@ def player_page(request: Request, player_id: int, category: str = "", merged: st
         conn.close()
     return _render(
         request, "player.html", player=player, ratings=ratings, composite=comp,
-        wl=wl, category=category, merged=merged, placings=placings, ordinal=_ordinal,
+        wl=wl, category=category, merged=merged, saved=saved,
+        placings=placings, ordinal=_ordinal,
         history={"labels": [h["date"] for h in history],
                  "ratings": [round(h["rating"], 1) for h in history]},
         matches=matches,
@@ -287,6 +310,73 @@ def _resolve_target(conn, raw: str):
         options = "; ".join(f"id {p['id']}: {p['name']} ({p['school']})" for p in matches)
         raise MergeError(f"'{raw}' matches multiple players — pick one by id: {options}")
     return None
+
+
+@app.get("/players/{player_id}/edit", response_class=HTMLResponse)
+def player_edit_page(request: Request, player_id: int):
+    conn = get_connection()
+    try:
+        player = conn.execute("SELECT * FROM players WHERE id = ?",
+                              (player_id,)).fetchone()
+        if not player:
+            return _render(request, "error.html", message="Player not found", code=404)
+        schools = sorted({r["school"] for r in
+                          conn.execute("SELECT DISTINCT school FROM players")})
+    finally:
+        conn.close()
+    return _render(request, "edit_player.html", player=player, errors=[],
+                   schools=schools)
+
+
+@app.post("/players/{player_id}/edit", response_class=HTMLResponse)
+async def player_edit_save(request: Request, player_id: int):
+    form = await request.form()
+    name = (form.get("name") or "").strip()
+    school = (form.get("school") or "").strip()
+    grad_raw = (form.get("grad_year") or "").strip()
+    errors: list[str] = []
+    if not name:
+        errors.append("name is required")
+    if not school:
+        errors.append("school is required")
+    grad_year: int | None = None
+    if grad_raw:
+        try:
+            grad_year = int(grad_raw)
+            if not 1990 <= grad_year <= 2100:
+                errors.append("graduation year must be between 1990 and 2100")
+                grad_year = None
+        except ValueError:
+            errors.append(f"graduation year '{grad_raw}' is not a number")
+            grad_year = None
+    conn = get_connection()
+    try:
+        player = conn.execute("SELECT * FROM players WHERE id = ?",
+                              (player_id,)).fetchone()
+        if not player:
+            return _render(request, "error.html", message="Player not found", code=404)
+        if not errors:
+            try:
+                conn.execute(
+                    """UPDATE players SET name = ?, school = ?, name_key = ?,
+                       school_key = ?, grad_year = ? WHERE id = ?""",
+                    (name, school, normalize_name(name), school.casefold(),
+                     grad_year, player_id))
+                conn.commit()
+            except sqlite3.IntegrityError:
+                errors.append("another player already has this name and school — "
+                              "merge them from the player page instead")
+        if errors:
+            merged_player = dict(player)
+            merged_player.update({"name": name, "school": school,
+                                  "grad_year": grad_raw})
+            schools = sorted({r["school"] for r in
+                              conn.execute("SELECT DISTINCT school FROM players")})
+            return _render(request, "edit_player.html", player=merged_player,
+                           errors=errors, schools=schools)
+    finally:
+        conn.close()
+    return RedirectResponse(f"/players/{player_id}?saved=1", status_code=303)
 
 
 @app.get("/players/{player_id}/merge", response_class=HTMLResponse)
