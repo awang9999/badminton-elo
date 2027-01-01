@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.normalize import normalize_name, school_key
 from app.db import get_connection, init_db
 
 VALID_CATEGORIES = {
@@ -35,14 +36,12 @@ class IngestReport:
     players_created: int = 0
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    duplicates: int = 0  # identical manual entries skipped/merged
+    updated: int = 0     # existing manual records updated instead of duplicated
 
     @property
     def ok(self) -> bool:
         return not self.errors
-
-
-def normalize_name(name: str) -> str:
-    return " ".join(name.split()).casefold()
 
 
 def _field(row: dict, col: str) -> str:
@@ -181,15 +180,15 @@ def _get_or_create_player(conn, name: str, school: str,
     """Return (player_id, created). A player's identity is (name, school):
     the same name at a different school is a different player."""
     name_key = normalize_name(name)
-    school_key = school.strip().casefold()
+    skey = school_key(school)
     row = conn.execute(
         "SELECT id FROM players WHERE name_key = ? AND school_key = ?",
-        (name_key, school_key),
+        (name_key, skey),
     ).fetchone()
     if row:
         return row["id"], False
     if warnings is not None:
-        similar = _find_similar_players(conn, name_key, school_key)
+        similar = _find_similar_players(conn, name_key, skey)
         if similar:
             warnings.append(
                 f"created '{name.strip()}' — similar existing player(s): "
@@ -197,13 +196,13 @@ def _get_or_create_player(conn, name: str, school: str,
             )
     cur = conn.execute(
         "INSERT INTO players (name, school, name_key, school_key) VALUES (?, ?, ?, ?)",
-        (name.strip(), school.strip(), name_key, school_key),
+        (name.strip(), school.strip(), name_key, skey),
     )
     return cur.lastrowid, True
 
 
 def ingest_row(conn, row: dict[str, str], source_file: str,
-               label: str = "row") -> tuple[IngestReport, bool]:
+               label: str = "row", dedup: bool = False) -> tuple[IngestReport, bool]:
     """Validate and insert a single match row (CSV dict or form data).
 
     Returns (report, inserted). The report carries any validation errors.
@@ -242,6 +241,23 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
     g3 = _field(row, "game3") or None
     seed_raw = _field(row, "seed")
     tier_raw = _field(row, "tier").casefold()
+    if dedup:
+        # Identical manual entry (same date/category/teams/scores/context):
+        # skip instead of duplicating. Rubber matches differ in scores and
+        # are unaffected.
+        dup = conn.execute(
+            """SELECT id FROM matches WHERE date = ? AND category = ?
+               AND team1_p1 IS ? AND team1_p2 IS ? AND team2_p1 IS ?
+               AND team2_p2 IS ? AND team1_school IS ? AND team2_school IS ?
+               AND g1 IS ? AND g2 IS ? AND g3 IS ? AND winning_team = ?
+               AND seed IS ? AND tier IS ?""",
+            (_field(row, "date"), category, p1, p2, p3, p4,
+             t1_school or None, t2_school or None, g1, g2, g3,
+             int(_field(row, "winning_team")),
+             int(seed_raw) if seed_raw else None, tier_raw or None)).fetchone()
+        if dup:
+            report.duplicates += 1
+            return report, False
     # Link the match to a meet with the same date + school pair, if any.
     meet_id = None
     if t1_school and t2_school:
@@ -523,6 +539,20 @@ def ingest_placing_row(
         p2, c2 = _get_or_create_player(conn, player2.strip(), school,
                                        warnings=report.warnings)
     report.players_created = int(c1) + int(c2)
+
+    # Duplicate award (same date + event + players): update instead of adding.
+    existing = conn.execute(
+        """SELECT id FROM placings WHERE date = ? AND category = ?
+           AND player1_id = ? AND player2_id IS ?""",
+        (date, category, p1, p2)).fetchone()
+    if existing:
+        conn.execute(
+            """UPDATE placings SET school = ?, placement = ? WHERE id = ?""",
+            (school.strip() or None, placement, existing["id"]))
+        conn.commit()
+        report.duplicates += 1
+        report.rows_ingested = 1
+        return report
 
     conn.execute(
         """INSERT INTO placings

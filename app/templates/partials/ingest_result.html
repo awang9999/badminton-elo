@@ -11,6 +11,10 @@
         Ratings recomputed. <a href="/">View leaderboard</a>
       {% endif %}
       {% if meet_note %}<p style="margin: 0.5rem 0 0;">{{ meet_note }}</p>{% endif %}
+      {% if report.duplicates %}
+        <p class="muted" style="margin: 0.5rem 0 0;">An identical entry
+        already existed — nothing was duplicated.</p>
+      {% endif %}
     {% else %}
       {% set noun = {'matches': 'rows', 'meets': 'meets', 'placings': 'placings'}[report.kind] %}
       <strong class="win">Ingested {{ report.rows_ingested }} of {{ report.rows_read }} {{ noun }}</strong>

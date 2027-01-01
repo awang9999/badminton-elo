@@ -74,7 +74,8 @@ async def ingest_match(
     meet_note = ""
     try:
         init_db(conn)
-        report, inserted = ingest_row(conn, row, "manual form", label="match")
+        report, inserted = ingest_row(conn, row, "manual form", label="match",
+                                      dedup=True)
         if inserted:
             recompute_all(conn)
         # League matches belong to a meet: report which one (meets link by

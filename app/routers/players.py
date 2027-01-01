@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.constants import CATEGORIES, EVENT_LABELS
 from app.db import get_connection
-from app.ingest import normalize_name
+from app.normalize import normalize_name, school_key
 from app.players import (MergeError, find_players_by_name, merge_players,
                          merge_preview)
 from app.ratings import (composite_rating, expected_score,
@@ -123,7 +123,7 @@ async def player_edit_save(request: Request, player_id: int):
         if not errors:
             try:
                 players_repo.update(conn, player_id, name, school,
-                                    normalize_name(name), school.casefold(),
+                                    normalize_name(name), school_key(school),
                                     grad_year)
             except sqlite3.IntegrityError:
                 errors.append("another player already has this name and school — "

@@ -12,7 +12,7 @@ from app.repositories import meets as meets_repo
 
 def matches_batch(conn, date: str, items: list) -> dict:
     failures: list[str] = []
-    saved = players_created = linked = 0
+    saved = players_created = linked = duplicates = 0
     unlinked: list[str] = []
 
     if not DATE_RE.match(date):
@@ -46,9 +46,12 @@ def matches_batch(conn, date: str, items: list) -> dict:
                 failures.append(f"Row {row_num}: player names are required")
                 continue
             report, inserted = ingest_row(conn, row, "manual form",
-                                          label=f"Row {row_num}")
+                                          label=f"Row {row_num}", dedup=True)
             if not inserted:
-                failures.extend(report.errors)
+                if report.errors:
+                    failures.extend(report.errors)
+                else:
+                    duplicates += 1
                 continue
             saved += 1
             players_created += report.players_created
@@ -73,6 +76,9 @@ def matches_batch(conn, date: str, items: list) -> dict:
     elif linked:
         notes.append(f"All {linked} saved league match(es) linked to "
                      "recorded meets.")
+    if duplicates:
+        notes.append(f"{duplicates} identical row(s) already existed — "
+                     "nothing was duplicated.")
     return {"kind": "matches", "noun": "matches", "total": len(items),
             "saved": saved, "players_created": players_created,
             "failures": failures, "notes": notes}
@@ -80,7 +86,7 @@ def matches_batch(conn, date: str, items: list) -> dict:
 
 def placings_batch(conn, date: str, items: list) -> dict:
     failures: list[str] = []
-    saved = players_created = 0
+    saved = players_created = duplicates = 0
     if not DATE_RE.match(date):
         failures.append(f"batch date '{date}' is invalid (expected YYYY-MM-DD)")
     else:
@@ -97,17 +103,22 @@ def placings_batch(conn, date: str, items: list) -> dict:
             if report.ok:
                 saved += 1
                 players_created += report.players_created
+                duplicates += report.duplicates
             else:
                 failures.extend(f"Row {row_num}: {e}" for e in report.errors)
+    notes = []
+    if duplicates:
+        notes.append(f"{duplicates} identical placing(s) updated instead of "
+                     "duplicated.")
     return {"kind": "placings", "noun": "placings", "total": len(items),
             "saved": saved, "players_created": players_created,
-            "failures": failures, "notes": []}
+            "failures": failures, "notes": notes}
 
 
 def meets_batch(conn, date: str, items: list) -> dict:
-    """Meets don't affect ratings: validate each row and insert."""
+    """Meets don't affect ratings: validate each row and upsert."""
     failures: list[str] = []
-    saved = 0
+    saved = updated = 0
     if not DATE_RE.match(date):
         failures.append(f"batch date '{date}' is invalid (expected YYYY-MM-DD)")
     else:
@@ -130,10 +141,21 @@ def meets_batch(conn, date: str, items: list) -> dict:
             if errors:
                 failures.extend(errors)
                 continue
-            meet_id = meets_repo.insert(conn, cleaned)
+            existing = meets_repo.find_meet_for_pair(
+                conn, cleaned["date"], cleaned["school_a"], cleaned["school_b"])
+            if existing:
+                meet_id = existing["id"]
+                meets_repo.update(conn, meet_id, cleaned)
+                updated += 1
+            else:
+                meet_id = meets_repo.insert(conn, cleaned)
+                saved += 1
             meets_repo.link_matches(conn, meet_id, cleaned["date"],
                                     cleaned["school_a"], cleaned["school_b"])
-            saved += 1
+    notes = []
+    if updated:
+        notes.append(f"{updated} existing meet(s) updated instead of "
+                     "duplicated.")
     return {"kind": "meets", "noun": "meets", "total": len(items),
             "saved": saved, "players_created": 0,
-            "failures": failures, "notes": []}
+            "failures": failures, "notes": notes}

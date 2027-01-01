@@ -55,7 +55,13 @@ def meet_create(
     conn = get_connection()
     try:
         init_db(conn)
-        meet_id = meets_repo.insert(conn, cleaned)
+        existing = meets_repo.find_meet_for_pair(
+            conn, cleaned["date"], cleaned["school_a"], cleaned["school_b"])
+        if existing:
+            meet_id = existing["id"]
+            meets_repo.update(conn, meet_id, cleaned)
+        else:
+            meet_id = meets_repo.insert(conn, cleaned)
         meets_repo.link_matches(conn, meet_id, cleaned["date"],
                                 cleaned["school_a"], cleaned["school_b"])
     finally:

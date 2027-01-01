@@ -286,6 +286,63 @@ def test_meet_edit_warns_linked(client):
     assert "linked=1" in r.headers["location"]
 
 
+def test_manual_entry_dedup(client):
+    # Identical match submitted twice -> saved once.
+    data = {
+        "date": "2026-09-26", "category": "girls_singles",
+        "team1_player1": "Dup One", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Dup Two", "team2_player2": "", "team2_school": "South",
+        "game1": "21-10", "game2": "21-12", "game3": "", "winning_team": "1",
+    }
+    r1 = client.post("/ingest/match", data=data)
+    assert "Match saved." in r1.text
+    r2 = client.post("/ingest/match", data=data)
+    assert "already existed" in r2.text
+    conn = db_module.get_connection()
+    n = conn.execute("SELECT COUNT(*) FROM matches WHERE date='2026-09-26'").fetchone()[0]
+    assert n == 1
+    conn.close()
+
+    # Identical meet submitted twice -> one meet record.
+    meet_data = {"date": "2026-09-26", "venue": "", "school_a": "North",
+                 "school_b": "South", "score_a": "", "score_b": "",
+                 "winner": "", "note": ""}
+    client.post("/meets", data=meet_data, follow_redirects=True)
+    client.post("/meets", data=meet_data, follow_redirects=True)
+    conn = db_module.get_connection()
+    n = conn.execute("SELECT COUNT(*) FROM meets WHERE date='2026-09-26'").fetchone()[0]
+    assert n == 1
+    conn.close()
+
+    # Identical placing submitted twice -> one row.
+    pl = {"date": "2026-09-26", "category": "girls_singles", "school": "North",
+          "player1": "Dup One", "player2": "", "placement": "1"}
+    client.post("/ingest/placing", data=pl)
+    client.post("/ingest/placing", data=pl)
+    conn = db_module.get_connection()
+    n = conn.execute(
+        "SELECT COUNT(*) FROM placings WHERE date='2026-09-26'").fetchone()[0]
+    assert n == 1
+    conn.close()
+
+    # Batch with a duplicate row: saved once, duplicate noted, no failure.
+    r = client.post("/ingest/matches", json={
+        "date": "2026-09-27",
+        "rows": [
+            {"row": 1, "category": "boys_singles", "team1_player1": "Batch Dup",
+             "team1_school": "North", "team2_player1": "Batch Other",
+             "team2_school": "South", "game1": "21-8", "game2": "21-9",
+             "winning_team": "1"},
+            {"row": 2, "category": "boys_singles", "team1_player1": "Batch Dup",
+             "team1_school": "North", "team2_player1": "Batch Other",
+             "team2_school": "South", "game1": "21-8", "game2": "21-9",
+             "winning_team": "1"},
+        ],
+    })
+    assert "Saved 1 of 2 matches." in r.text
+    assert "identical row(s) already existed" in r.text
+
+
 def test_admin_data_browser(client):
     # The fixture DB has sample data ingested at startup.
     r = client.get("/admin/data")

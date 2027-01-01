@@ -1,6 +1,6 @@
 """Player management: merging duplicate player records."""
 
-from app.ingest import normalize_name
+from app.normalize import normalize_name
 
 
 class MergeError(Exception):
