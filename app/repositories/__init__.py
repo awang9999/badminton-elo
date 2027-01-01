@@ -1,0 +1,1 @@
+"""SQL access layer: one module per aggregate. Functions take a connection."""
