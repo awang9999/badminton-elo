@@ -242,12 +242,23 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
     g3 = _field(row, "game3") or None
     seed_raw = _field(row, "seed")
     tier_raw = _field(row, "tier").casefold()
+    # Link the match to a meet with the same date + school pair, if any.
+    meet_id = None
+    if t1_school and t2_school:
+        pair = tuple(sorted([t1_school.casefold(), t2_school.casefold()]))
+        for m in conn.execute(
+                "SELECT id, school_a, school_b FROM meets WHERE date = ?",
+                (_field(row, "date"),)):
+            if tuple(sorted([m["school_a"].casefold(),
+                             m["school_b"].casefold()])) == pair:
+                meet_id = m["id"]
+                break
     conn.execute(
         """INSERT INTO matches
            (date, category, team1_p1, team1_p2, team2_p1, team2_p2,
             team1_school, team2_school,
-            g1, g2, g3, winning_team, seed, tier, source_file)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            g1, g2, g3, winning_team, seed, tier, source_file, meet_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             _field(row, "date"), category,
             p1, p2 or None, p3, p4 or None,
@@ -257,6 +268,7 @@ def ingest_row(conn, row: dict[str, str], source_file: str,
             int(seed_raw) if seed_raw else None,
             tier_raw or None,
             source_file,
+            meet_id,
         ),
     )
     conn.commit()

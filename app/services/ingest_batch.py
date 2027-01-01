@@ -130,7 +130,9 @@ def meets_batch(conn, date: str, items: list) -> dict:
             if errors:
                 failures.extend(errors)
                 continue
-            meets_repo.insert(conn, cleaned)
+            meet_id = meets_repo.insert(conn, cleaned)
+            meets_repo.link_matches(conn, meet_id, cleaned["date"],
+                                    cleaned["school_a"], cleaned["school_b"])
             saved += 1
     return {"kind": "meets", "noun": "meets", "total": len(items),
             "saved": saved, "players_created": 0,

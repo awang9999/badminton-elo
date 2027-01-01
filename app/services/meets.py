@@ -18,10 +18,14 @@ def detail_sections(conn, meet) -> dict:
     Matches carry the schools as reported, so attribution is direct — no
     player join, and no dependence on a player's current school.
     """
-    rows = matches_repo.by_date(conn, meet["date"])
+    rows = conn.execute(
+        """SELECT * FROM matches WHERE meet_id = ?
+           OR (meet_id IS NULL AND date = ?) ORDER BY id""",
+        (meet["id"], meet["date"])).fetchall()
     pair = {meet["school_a"].casefold(), meet["school_b"].casefold()}
     matches = [m for m in rows
-               if {(m["team1_school"] or "").casefold(),
+               if m["meet_id"] == meet["id"]
+               or {(m["team1_school"] or "").casefold(),
                    (m["team2_school"] or "").casefold()} == pair]
     names = players_repo.name_map(conn)
     sections = []

@@ -8,6 +8,7 @@ from app.db import get_connection, init_db
 from app.ingest import validate_match_row
 from app.ratings import recompute_all
 from app.repositories import matches as matches_repo
+from app.repositories import meets as meets_repo
 from app.repositories import players as players_repo
 from app.render import render
 
@@ -114,6 +115,15 @@ async def match_edit_save(request: Request, match_id: int):
             form["game1"] or None, form["game2"] or None,
             form["game3"] or None, int(form["winning_team"]),
             int(seed) if seed else None, tier or None)
+        if form["date"] != match["date"]:
+            # Date moved: re-resolve the meet link for the new date.
+            new_meet = None
+            if match["team1_school"] and match["team2_school"]:
+                new_meet = meets_repo.find_meet_for_pair(
+                    conn, form["date"], match["team1_school"],
+                    match["team2_school"])
+            matches_repo.set_meet_id(
+                conn, match_id, new_meet["id"] if new_meet else None)
         recompute_all(conn)
     finally:
         conn.close()

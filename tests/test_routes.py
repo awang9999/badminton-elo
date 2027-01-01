@@ -146,6 +146,146 @@ def test_meet_edit(client):
     assert "Carlmont HS" in r.text  # still there
 
 
+def test_meet_linking(client):
+    # Match ingested AFTER the meet exists -> linked at insert.
+    client.post("/meets", data={
+        "date": "2026-09-20", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "", "note": "",
+    }, follow_redirects=True)
+    client.post("/ingest/match", data={
+        "date": "2026-09-20", "category": "girls_singles",
+        "team1_player1": "Link One", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Link Two", "team2_player2": "", "team2_school": "South",
+        "game1": "21-10", "game2": "21-12", "game3": "", "winning_team": "1",
+    })
+    conn = db_module.get_connection()
+    mid = conn.execute("SELECT id FROM meets WHERE date='2026-09-20'").fetchone()["id"]
+    m = conn.execute("SELECT meet_id FROM matches WHERE date='2026-09-20'").fetchone()
+    assert m["meet_id"] == mid
+    conn.close()
+
+    # Match created BEFORE the meet -> linked when the meet is recorded.
+    client.post("/ingest/match", data={
+        "date": "2026-09-21", "category": "boys_singles",
+        "team1_player1": "Link Three", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Link Four", "team2_player2": "", "team2_school": "South",
+        "game1": "21-10", "game2": "21-12", "game3": "", "winning_team": "1",
+    })
+    conn = db_module.get_connection()
+    m2 = conn.execute("SELECT meet_id FROM matches WHERE date='2026-09-21'").fetchone()
+    assert m2["meet_id"] is None  # no meet yet
+    conn.close()
+    client.post("/meets", data={
+        "date": "2026-09-21", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "", "note": "",
+    }, follow_redirects=True)
+    conn = db_module.get_connection()
+    m2 = conn.execute("SELECT meet_id FROM matches WHERE date='2026-09-21'").fetchone()
+    assert m2["meet_id"] is not None
+    conn.close()
+
+
+def test_meet_id_migration_backfill():
+    import sqlite3
+    from app.db import init_db
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    # Legacy-era schema: matches without meet_id.
+    conn.executescript("""
+        CREATE TABLE players (id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+            school TEXT NOT NULL, name_key TEXT NOT NULL, school_key TEXT NOT NULL,
+            grad_year INTEGER, UNIQUE (name_key, school_key));
+        CREATE TABLE matches (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
+            category TEXT NOT NULL, team1_p1 INTEGER, team1_p2 INTEGER,
+            team2_p1 INTEGER, team2_p2 INTEGER, team1_school TEXT,
+            team2_school TEXT, g1 TEXT, g2 TEXT, g3 TEXT,
+            winning_team INTEGER, seed INTEGER, tier TEXT, source_file TEXT,
+            CHECK (seed IS NULL OR tier IS NULL));
+        CREATE TABLE meets (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
+            venue TEXT, school_a TEXT NOT NULL, school_b TEXT NOT NULL,
+            score_a INTEGER, score_b INTEGER, winner TEXT, note TEXT,
+            source_file TEXT);
+        CREATE TABLE placings (id INTEGER PRIMARY KEY, date TEXT NOT NULL,
+            category TEXT NOT NULL, school TEXT, player1_id INTEGER,
+            player2_id INTEGER, placement INTEGER, source_file TEXT);
+        CREATE TABLE ratings (player_id INTEGER, category TEXT NOT NULL,
+            rating REAL, PRIMARY KEY (player_id, category));
+        CREATE TABLE rating_history (player_id INTEGER, category TEXT NOT NULL,
+            match_id INTEGER, date TEXT NOT NULL, rating REAL);
+        INSERT INTO meets (date, school_a, school_b)
+            VALUES ('2026-05-01', 'North', 'South');
+        INSERT INTO matches (date, category, team1_p1, team2_p1,
+            team1_school, team2_school, g1, g2, winning_team)
+        VALUES ('2026-05-01', 'girls_singles', 1, 2, 'North', 'South',
+            '21-10', '21-12', 1);
+    """)
+    conn.commit()
+    init_db(conn)  # runs migrations 1-3; 3 adds meet_id and backfills
+    m = conn.execute("SELECT meet_id FROM matches").fetchone()
+    assert m["meet_id"] == 1
+    conn.close()
+
+
+def test_match_edit_relinks_meet(client):
+    # Two meets, same schools, different dates.
+    for d in ("2026-09-22", "2026-09-23"):
+        client.post("/meets", data={
+            "date": d, "venue": "", "school_a": "North", "school_b": "South",
+            "score_a": "", "score_b": "", "winner": "", "note": "",
+        }, follow_redirects=True)
+    client.post("/ingest/match", data={
+        "date": "2026-09-22", "category": "girls_singles",
+        "team1_player1": "Relink One", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Relink Two", "team2_player2": "", "team2_school": "South",
+        "game1": "21-10", "game2": "21-12", "game3": "", "winning_team": "1",
+    })
+    conn = db_module.get_connection()
+    mid = conn.execute("SELECT id FROM matches WHERE date='2026-09-22'").fetchone()["id"]
+    meet22 = conn.execute(
+        "SELECT id FROM meets WHERE date='2026-09-22'").fetchone()["id"]
+    meet23 = conn.execute(
+        "SELECT id FROM meets WHERE date='2026-09-23'").fetchone()["id"]
+    got = conn.execute("SELECT meet_id FROM matches WHERE id=?",
+                       (mid,)).fetchone()[0]
+    assert got == meet22
+    conn.close()
+    # Move the match to the other date -> the link follows.
+    r = client.post(f"/matches/{mid}/edit", data={
+        "date": "2026-09-23", "category": "girls_singles",
+        "game1": "21-10", "game2": "21-12", "game3": "",
+        "winning_team": "1", "context": "",
+    }, follow_redirects=False)
+    assert r.status_code == 303
+    conn = db_module.get_connection()
+    got = conn.execute("SELECT meet_id FROM matches WHERE id=?",
+                       (mid,)).fetchone()[0]
+    assert got == meet23
+    conn.close()
+
+
+def test_meet_edit_warns_linked(client):
+    client.post("/meets", data={
+        "date": "2026-09-24", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "", "note": "",
+    }, follow_redirects=True)
+    client.post("/ingest/match", data={
+        "date": "2026-09-24", "category": "girls_singles",
+        "team1_player1": "Warn One", "team1_player2": "", "team1_school": "North",
+        "team2_player1": "Warn Two", "team2_player2": "", "team2_school": "South",
+        "game1": "21-10", "game2": "21-12", "game3": "", "winning_team": "1",
+    })
+    conn = db_module.get_connection()
+    mid = conn.execute("SELECT id FROM meets WHERE date='2026-09-24'").fetchone()["id"]
+    conn.close()
+    r = client.post(f"/meets/{mid}/edit", data={
+        "date": "2026-09-25", "venue": "", "school_a": "North", "school_b": "South",
+        "score_a": "", "score_b": "", "winner": "", "note": "",
+    }, follow_redirects=False)
+    assert r.status_code == 303
+    assert "warn=linked" in r.headers["location"]
+    assert "linked=1" in r.headers["location"]
+
+
 def test_admin_data_browser(client):
     # The fixture DB has sample data ingested at startup.
     r = client.get("/admin/data")

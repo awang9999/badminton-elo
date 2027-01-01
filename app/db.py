@@ -101,7 +101,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-CURRENT_VERSION = 2
+CURRENT_VERSION = 3
 
 
 def _migration_1(conn) -> None:
@@ -117,7 +117,36 @@ def _migration_2(conn) -> None:
         "CREATE INDEX IF NOT EXISTS idx_placings_date ON placings(date)")
 
 
-MIGRATIONS = {1: _migration_1, 2: _migration_2}
+def _migration_3(conn) -> None:
+    """matches.meet_id FK + backfill from date/school-pair inference."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(matches)")}
+    if "meet_id" not in cols:
+        conn.execute(
+            "ALTER TABLE matches ADD COLUMN meet_id INTEGER "
+            "REFERENCES meets(id)")
+    # Backfill: link matches to the meet with the same date + school pair.
+    index = {}
+    for m in conn.execute("SELECT id, date, school_a, school_b FROM meets"):
+        key = (m["date"],
+               tuple(sorted([m["school_a"].casefold(),
+                             m["school_b"].casefold()])))
+        index.setdefault(key, m["id"])
+    for match in conn.execute(
+            "SELECT id, date, team1_school, team2_school FROM matches "
+            "WHERE meet_id IS NULL"):
+        t1, t2 = match["team1_school"], match["team2_school"]
+        if not t1 or not t2:
+            continue
+        key = (match["date"],
+               tuple(sorted([t1.casefold(), t2.casefold()])))
+        meet_id = index.get(key)
+        if meet_id:
+            conn.execute("UPDATE matches SET meet_id = ? WHERE id = ?",
+                         (meet_id, match["id"]))
+    conn.commit()
+
+
+MIGRATIONS = {1: _migration_1, 2: _migration_2, 3: _migration_3}
 
 
 def _migrate(conn) -> None:

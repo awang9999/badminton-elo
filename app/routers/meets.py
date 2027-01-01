@@ -55,14 +55,17 @@ def meet_create(
     conn = get_connection()
     try:
         init_db(conn)
-        meets_repo.insert(conn, cleaned)
+        meet_id = meets_repo.insert(conn, cleaned)
+        meets_repo.link_matches(conn, meet_id, cleaned["date"],
+                                cleaned["school_a"], cleaned["school_b"])
     finally:
         conn.close()
     return RedirectResponse("/meets?saved=1", status_code=303)
 
 
 @router.get("/meets/{meet_id:int}", response_class=HTMLResponse)
-def meet_detail(request: Request, meet_id: int, saved: str = ""):
+def meet_detail(request: Request, meet_id: int, saved: str = "",
+                warn: str = "", linked: str = ""):
     """One league meet: header plus the full match-up card for that date/pair."""
     conn = get_connection()
     try:
@@ -74,7 +77,7 @@ def meet_detail(request: Request, meet_id: int, saved: str = ""):
     finally:
         conn.close()
     return render(request, "meets_detail.html", meet=meet, **detail,
-                  saved=saved)
+                  saved=saved, warn=warn, linked=linked)
 
 
 @router.get("/meets/{meet_id:int}/edit", response_class=HTMLResponse)
@@ -101,17 +104,27 @@ async def meet_edit_save(request: Request, meet_id: int):
     errors, cleaned = validate_meet_row(row, "meet:")
     conn = get_connection()
     try:
-        exists = conn.execute("SELECT id FROM meets WHERE id = ?",
-                              (meet_id,)).fetchone()
-        if not exists:
+        old = conn.execute("SELECT date, school_a, school_b FROM meets "
+                           "WHERE id = ?", (meet_id,)).fetchone()
+        if not old:
             return render(request, "error.html",
                           message="Meet not found", code=404)
-        if not errors:
-            meets_repo.update(conn, meet_id, cleaned)
-        else:
+        if errors:
             return render(request, "meet_edit.html",
                           meet={**row, "id": meet_id}, errors=errors,
                           schools=players_repo.distinct_schools(conn))
+        linked = conn.execute(
+            "SELECT COUNT(*) FROM matches WHERE meet_id = ?",
+            (meet_id,)).fetchone()[0]
+        meets_repo.update(conn, meet_id, cleaned)
+        warn = ""
+        if linked and (cleaned["date"] != old["date"]
+                       or cleaned["school_a"].casefold()
+                       != old["school_a"].casefold()
+                       or cleaned["school_b"].casefold()
+                       != old["school_b"].casefold()):
+            warn = f"&warn=linked&linked={linked}"
     finally:
         conn.close()
-    return RedirectResponse(f"/meets/{meet_id}?saved=1", status_code=303)
+    return RedirectResponse(f"/meets/{meet_id}?saved=1{warn}",
+                            status_code=303)
