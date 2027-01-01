@@ -62,6 +62,17 @@ systemctl start elo-backup.service
 sqlite3 /var/tmp/restore.db ".backup /opt/elo/data/elo.db" && systemctl restart elo
 ```
 
+### Match editing and raw data (maintenance routes)
+
+- Every match on a player page has an **edit** link (`/matches/{id}/edit`):
+  fix date, category, scores, winner, and seed/tier context, or delete the
+  match (ratings and history recompute from what remains). Players and schools
+  are managed with the player tools instead.
+- `/admin/data` is a **hidden** raw-data browser (not linked from the site):
+  browse any table (players, matches, meets, placings, ratings,
+  rating_history), export per-table CSV/JSON, or download a full `.sql` dump
+  (`/admin/export?format=sql`). The site login still applies.
+
 ## Gateway setup (one-time, needs the AT&T gateway admin login)
 
 1. **CGNAT gate**: gateway UI (http://192.168.1.254) → WAN/External IP must equal the egress IP

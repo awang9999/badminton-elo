@@ -248,8 +248,10 @@ hosted verification; Phase 3 ~half session.
   render + repositories + services layer; hot routes rewired (N+1 fixes: player page,
   movers, compare, batch meet lookup); app factory + six domain routers; main.py
   1170 → 44 lines. 104 tests + smoke 15/15; deployed and verified.
-- **Phase 1.5 — Features**: match editing (fix scores/winner/context, recompute after)
-  and the hidden raw-data browser/export route.
+- **Phase 1.5 — DONE (2027-01-01, commit 26f549b)**: match editing + delete
+  (FK-safe history cleanup) linked from player pages; hidden `/admin/data`
+  browser with per-table CSV/JSON export + full `.sql` dump (site login
+  applies). 106 tests; deployed.
 - **Phase 2 — Direction B**: migration system; meet_id FK + backfill + edit guard;
   manual-entry upsert/dedup; placings index; normalization consolidation; WAL pragmas.
   Hosted migration with backup + zero-rating-delta verification.
