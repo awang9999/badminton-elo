@@ -2,7 +2,10 @@
 
 A small web app for a school badminton league. It ingests match results (CSV upload
 or manual form entry), computes per-player Elo ratings across five events, and serves
-a dashboard for leaderboards, player pages, and head-to-head comparisons.
+a dashboard for leaderboards, player pages, and head-to-head comparisons. The codebase
+is a layered FastAPI app (routers → services → repositories) with a versioned SQLite
+schema, structured logging, a read-only JSON API, and a one-command safe redeploy —
+see **Architecture** below; the design history lives in `docs/REFACTORING.md`.
 
 ## How game data is stored
 
@@ -23,24 +26,37 @@ a dashboard for leaderboards, player pages, and head-to-head comparisons.
   CSV re-ingestion. Result-only matches are supported (all game fields empty),
   and the batch report says which league meet each saved match belongs to
   (date + school pair), nudging you to record any meet that is missing.
+  Identical re-submissions are deduplicated (the same match/meet/placing updates
+  or skips instead of duplicating), and saved league matches are linked to their
+  meet via `matches.meet_id`.
 - **Ratings are never incrementally updated.** Every ingest triggers a full
   recomputation of all ratings and history from the complete matches table, in date
   order. At league scale (≤ ~1000 matches/season) this is instant and always correct.
-- If you change the schema (e.g. the category enum), delete `data/elo.db` and let
-  the app recreate it, then re-ingest your data.
+- **Schema changes go through versioned migrations** (`app/db.py`): a
+  `schema_version` table tracks applied migrations and `init_db` runs any that
+  are pending on startup — existing databases upgrade in place, new ones are
+  created at the current schema directly. No manual DB surgery.
 
 ### Schema summary
 
 ```sql
-players(id, name, school, name_key, school_key)   -- identity = (name_key, school_key)
+players(id, name, school, name_key, school_key, grad_year)
+        -- identity = (name_key, school_key); grad_year = graduation year (nullable)
 matches(id, date, category, team1_p1, team1_p2, team2_p1, team2_p2,
-        team1_school, team2_school, g1, g2, g3, winning_team, seed, tier, source_file)
+        team1_school, team2_school, g1, g2, g3, winning_team, seed, tier,
+        source_file, meet_id)
         -- team*_school = schools as reported for that match (stored even though
         --   identity is name+school on the players table)
         -- seed = league lineup 1/2/3; tier = invitational level (pals/ccs/norcal);
         -- a match carries one or the other (or neither = unknown)
+        -- meet_id = nullable FK to the league meet this match belongs to
+meets(id, date, venue, school_a, school_b, score_a, score_b, winner, note,
+      source_file)
+placings(id, date, category, school, player1_id, player2_id, placement,
+         source_file)
 ratings(player_id, category, rating)              -- current rating per player per event
 rating_history(player_id, category, match_id, date, rating)  -- after each match
+schema_version(version, applied_at)               -- migration tracking
 ```
 
 ## The rating model (short version)
@@ -67,24 +83,73 @@ notes for contributors:
   per-gender weights (40/30/30) sum to the full 1.0 in
   `COMPOSITE_WEIGHTS_BOYS` / `COMPOSITE_WEIGHTS_GIRLS`. Placeholders for now.
 
+## Architecture
+
+Layered FastAPI app — each layer only depends on the one below it:
+
+```
+HTTP request
+  → app/routers/      thin HTTP adapters, one module per domain
+                      (leaderboard, players, matches, meets, ingest, views,
+                       auth, admin, api)
+  → app/services/     cross-aggregate logic (leaderboard rows, movers window,
+                      player-page assembly, meet detail sections, batch ingest)
+  → app/repositories/ SQL per aggregate (players, matches, meets, placings,
+                      ratings)
+```
+
+- `app/main.py` is just the app factory (`create_app`) — middleware, router
+  registration, and startup (init + sample ingest + recompute).
+- `app/constants.py` holds the shared taxonomy (categories, labels, leagues,
+  active-player cutoff); `app/normalize.py` is the single source for identity
+  keys (name_key/school_key) used by ingest, editing, and merging.
+- `app/db.py` owns the SQLite connection (WAL + busy_timeout), the schema, and
+  the versioned migration system.
+- `app/ingest.py` / `app/ratings.py` are the ingest and rating-engine modules;
+  `app/auth.py` is the site-login middleware; `app/players.py` holds merge logic.
+- **Observability**: structured logging to the service journal (recompute
+  durations, batch summaries, login failures, merges); `/healthz` reports DB
+  counts, schema version, and the deployed commit.
+- **JSON API**: `/api/*` (read-only: leaderboard, player, matches, meets,
+  movers) reuses the same services layer; site login applies.
+- **Maintenance**: `/admin/data` (hidden, login-protected) browses raw tables
+  and exports CSV/JSON/SQL; `scripts/redeploy.sh` does backup → pull →
+  restart → health-check; `scripts/smoke.sh` is a read-only page smoke test.
+- Operations runbook: `docs/HOSTING.md`; refactor review + plan:
+  `docs/REFACTORING.md`.
+
 ## Project structure
 
 ```
 elo/
 ├── app/
-│   ├── main.py            # FastAPI app: routes, template rendering
-│   ├── db.py              # SQLite connection helpers + schema (SCHEMA constant)
-│   ├── ingest.py          # CSV parsing/validation, ingest_row/ingest_csv, CLI entry
+│   ├── main.py            # app factory (create_app) + module-level app shim
+│   ├── db.py              # SQLite connection (WAL), schema, versioned migrations
+│   ├── constants.py       # categories, labels, leagues, active-player cutoff
+│   ├── normalize.py       # identity keys (name_key/school_key) — single source
+│   ├── render.py          # shared Jinja2 template rendering
+│   ├── auth.py            # site-login middleware
+│   ├── ingest.py          # CSV parsing/validation, ingest_row, CLI entry
 │   ├── ratings.py         # Elo engine: recompute_all, composite, W-L, constants
-│   └── templates/         # Jinja2 templates (base + pages + HTMX partials/)
+│   ├── players.py         # merge logic (preview + merge)
+│   ├── routers/           # HTTP adapters per domain (leaderboard, players,
+│   │                      #   matches, meets, ingest, views, auth, admin, api)
+│   ├── services/          # cross-aggregate logic (leaderboard, movers,
+│   │                      #   player_page, meets, display, ingest_batch)
+│   ├── repositories/      # SQL per aggregate (players, matches, meets,
+│   │                      #   placings, ratings)
+│   └── templates/         # Jinja2 templates (base + pages + partials/)
+├── scripts/
+│   ├── smoke.sh           # read-only page smoke test (local)
+│   └── redeploy.sh        # safe deploy: backup → pull → restart → health check
 ├── data/
 │   ├── sample.csv         # demo data, auto-ingested on first run if DB is empty
 │   ├── elo.db             # SQLite database (gitignored, auto-created)
 │   └── uploads/           # uploaded CSVs kept for provenance (gitignored)
-├── tests/
-│   ├── test_ingest.py     # CSV parsing + validation tests
-│   ├── test_ratings.py    # Elo engine tests (hand-computed cases)
-│   └── test_routes.py     # route/integration tests via FastAPI TestClient
+├── tests/                 # pytest suite (ingest, ratings, routes, meets, merge)
+├── docs/
+│   ├── HOSTING.md         # operations runbook
+│   └── REFACTORING.md     # refactor review + plan (design history)
 ├── DESIGN.md              # high-level design + decisions log
 ├── TASKS.md               # task breakdown and status
 └── requirements.txt
