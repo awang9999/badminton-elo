@@ -18,7 +18,7 @@
 <div class="card">
   {% if rows %}
   <div class="table-scroll"><table>
-    <thead><tr><th>#</th><th>School</th><th>Players</th><th>Avg Composite</th><th>Meet Record</th><th>Top Player</th></tr></thead>
+    <thead><tr><th>#</th><th>School</th><th>Players</th><th>Avg Combined</th><th>Meet Record</th><th>Top Player</th></tr></thead>
     <tbody>
     {% for r in rows %}
       <tr>
@@ -47,7 +47,7 @@
 </div>
 
 <p class="muted">
-  Avg composite averages the composite rating of each school's rated players.
+  Avg combined averages the combined rating of each school's rated players.
   Meet record counts meets with a recorded winner; unrecorded results are ignored.
 </p>
 {% endblock %}

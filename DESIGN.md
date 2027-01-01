@@ -10,7 +10,7 @@ school-level aggregates (phase 2).
   from scratch on every data load (correct, simple, fast at this scale).
 - Categories (independent rating pools): **boys_singles**, **girls_singles**, **boys_doubles**, **girls_doubles**, **mixed_doubles**.
   Players are added automatically when they first appear in a CSV.
-- Composite rating: weighted average across categories the player has played.
+- Combined rating: weighted average across categories the player has played.
 
 ## Architecture
 
@@ -124,7 +124,7 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
   the season median (~15), swinging 1.0 per 40 points, clamped to [0.6, 1.5];
   result-only matches (walkovers, retirements) move at face value.
 - Doubles head-to-head comes for free now that all four players are stored.
-- Composite: weighted average of the player's event ratings, placeholder
+- Combined: weighted average of the player's event ratings, placeholder
   weights `{boys_singles: 0.2, girls_singles: 0.2, boys_doubles: 0.15,
   girls_doubles: 0.15, mixed_doubles: 0.3}` (TBD with real data), renormalized
   over events the player has played. Weights live in one config constant.
@@ -135,7 +135,7 @@ date,category,team1_player1,team1_player2,team1_school,team2_player1,team2_playe
 
 | Route | Purpose |
 |---|---|
-| `GET /` | Leaderboard: all players by selected rating (event toggle + composite), school filter |
+| `GET /` | Leaderboard: all players by selected rating (event toggle + combined), school filter |
 | `GET /players/search?q=` | Type-ahead search (HTMX partial) |
 | `GET /players/{id}` | Player page: per-category Elo cards, composite, rating history chart, W-L record, match list |
 | `GET /compare?a={id}&b={id}` | Side-by-side: rating history overlay, current gap, head-to-head if any |

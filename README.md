@@ -62,7 +62,7 @@ notes for contributors:
   (win/loss) — they require significant filtering to enter. Point-differential
   weighting scales both sides by how decisive the match was (see
   `dominance_factor` in `app/ratings.py`).
-- **Composite** = weighted average over the eligible events a player has
+- **Combined** = weighted average over the eligible events a player has
   played (weights renormalized). Boys play BS/BD/MX, girls play GS/GD/MX;
   per-gender weights (40/30/30) sum to the full 1.0 in
   `COMPOSITE_WEIGHTS_BOYS` / `COMPOSITE_WEIGHTS_GIRLS`. Placeholders for now.
@@ -216,7 +216,7 @@ are reported individually, never silently dropped.
 
 ## Roadmap (phase 2)
 
-- School-level aggregates (avg composite Elo, school ranking)
+- School-level aggregates (avg combined Elo, school ranking)
 - Point-differential K weighting (stretch)
 - Docker packaging + homelab deployment
 - Season/date-range filtering
